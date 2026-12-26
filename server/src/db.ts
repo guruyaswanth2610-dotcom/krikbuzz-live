@@ -44,6 +44,11 @@ function mapMatchRow(row: Record<string, unknown>): MatchRow {
     venue: String(row.venue),
     maxOvers: Number(row.max_overs),
     status: String(row.status) as MatchRow['status'],
+    category: (row.category ? String(row.category) : 'kpl') as 'kpl' | 'icc',
+    format: (row.format ? String(row.format) : 'T20') as MatchRow['format'],
+    series: row.series ? String(row.series) : null,
+    teamAFlag: row.team_a_flag ? String(row.team_a_flag) : null,
+    teamBFlag: row.team_b_flag ? String(row.team_b_flag) : null,
     currentCycle: Number(row.current_cycle),
     paused: Number(row.paused) === 1,
     isDemo: Number(row.is_demo) === 1,
@@ -284,6 +289,11 @@ export class Database {
       ['winner_short', 'TEXT'],
       ['result_text', 'TEXT'],
       ['player_of_match', 'TEXT'],
+      ['category', 'TEXT'],
+      ['format', 'TEXT'],
+      ['series', 'TEXT'],
+      ['team_a_flag', 'TEXT'],
+      ['team_b_flag', 'TEXT'],
     ];
     for (const [col, type] of additions) {
       if (!existingCols.has(col)) {
@@ -515,11 +525,12 @@ export class Database {
     const insertFixture = this.db.prepare(
       `INSERT OR IGNORE INTO matches (
         id, title, short_title, team_a, team_a_short, team_b, team_b_short,
-        venue, max_overs, status, current_cycle, paused, is_demo,
+        venue, max_overs, status, category, format, series, team_a_flag, team_b_flag,
+        current_cycle, paused, is_demo,
         match_number, start_time, team_a_score, team_b_score,
         team_a_runs, team_a_balls, team_b_runs, team_b_balls,
         winner_short, result_text, player_of_match, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'kpl', 'T20', 'Krikbuzz Premier League 2026', NULL, NULL, 1, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
     for (const f of fixtures) {
@@ -534,6 +545,267 @@ export class Database {
         f.venue,
         f.maxOvers,
         f.status,
+        f.matchNumber,
+        f.startTime,
+        f.teamAScore ?? null,
+        f.teamBScore ?? null,
+        f.teamARuns ?? null,
+        f.teamABalls ?? null,
+        f.teamBRuns ?? null,
+        f.teamBBalls ?? null,
+        f.winnerShort ?? null,
+        f.resultText ?? null,
+        f.playerOfMatch ?? null,
+        nowIso,
+      );
+    }
+
+    // Backfill KPL metadata on existing rows if missing
+    this.db.exec(
+      `UPDATE matches
+       SET category = COALESCE(category, 'kpl'),
+           format = COALESCE(format, 'T20'),
+           series = COALESCE(series, 'Krikbuzz Premier League 2026')
+       WHERE id = 'demo' OR id LIKE 'kpl-%';`,
+    );
+
+    // Seed ICC International matches with country flag codes (idempotent)
+    const iccFixtures: Array<{
+      id: string;
+      matchNumber: number;
+      title: string;
+      shortTitle: string;
+      teamA: string;
+      teamAShort: string;
+      teamAFlag: string;
+      teamB: string;
+      teamBShort: string;
+      teamBFlag: string;
+      venue: string;
+      maxOvers: number;
+      format: 'T20I' | 'ODI' | 'TEST';
+      series: string;
+      status: 'completed' | 'upcoming';
+      startTime: string;
+      teamAScore?: string;
+      teamBScore?: string;
+      teamARuns?: number;
+      teamABalls?: number;
+      teamBRuns?: number;
+      teamBBalls?: number;
+      winnerShort?: string;
+      resultText?: string;
+      playerOfMatch?: string;
+    }> = [
+      {
+        id: 'icc-1',
+        matchNumber: 1,
+        title: 'India vs Pakistan',
+        shortTitle: 'IND vs PAK',
+        teamA: 'India',
+        teamAShort: 'IND',
+        teamAFlag: 'IND',
+        teamB: 'Pakistan',
+        teamBShort: 'PAK',
+        teamBFlag: 'PAK',
+        venue: 'Melbourne Cricket Ground, Australia',
+        maxOvers: 20,
+        format: 'T20I',
+        series: 'ICC International Series 2026',
+        status: 'completed',
+        startTime: new Date(nowMs - 5 * 86_400_000).toISOString(),
+        teamAScore: '172/4 (18.5)',
+        teamBScore: '169/8 (20.0)',
+        teamARuns: 172,
+        teamABalls: 113,
+        teamBRuns: 169,
+        teamBBalls: 120,
+        winnerShort: 'IND',
+        resultText: 'India won by 6 wickets',
+        playerOfMatch: 'J. Bumrah (3/18)',
+      },
+      {
+        id: 'icc-2',
+        matchNumber: 2,
+        title: 'Australia vs New Zealand',
+        shortTitle: 'AUS vs NZ',
+        teamA: 'Australia',
+        teamAShort: 'AUS',
+        teamAFlag: 'AUS',
+        teamB: 'New Zealand',
+        teamBShort: 'NZ',
+        teamBFlag: 'NZ',
+        venue: 'Sydney Cricket Ground, Australia',
+        maxOvers: 50,
+        format: 'ODI',
+        series: 'ICC Champions Trophy Series',
+        status: 'completed',
+        startTime: new Date(nowMs - 4 * 86_400_000).toISOString(),
+        teamAScore: '286/6 (47.3)',
+        teamBScore: '283/9 (50.0)',
+        teamARuns: 286,
+        teamABalls: 285,
+        teamBRuns: 283,
+        teamBBalls: 300,
+        winnerShort: 'AUS',
+        resultText: 'Australia won by 4 wickets',
+        playerOfMatch: 'T. Head (92 off 79)',
+      },
+      {
+        id: 'icc-3',
+        matchNumber: 3,
+        title: 'India vs England',
+        shortTitle: 'IND vs ENG',
+        teamA: 'India',
+        teamAShort: 'IND',
+        teamAFlag: 'IND',
+        teamB: 'England',
+        teamBShort: 'ENG',
+        teamBFlag: 'ENG',
+        venue: 'Wankhede Stadium, Mumbai',
+        maxOvers: 20,
+        format: 'T20I',
+        series: 'ICC International Series 2026',
+        status: 'completed',
+        startTime: new Date(nowMs - 2 * 86_400_000).toISOString(),
+        teamAScore: '198/5 (20.0)',
+        teamBScore: '174/9 (20.0)',
+        teamARuns: 198,
+        teamABalls: 120,
+        teamBRuns: 174,
+        teamBBalls: 120,
+        winnerShort: 'IND',
+        resultText: 'India won by 24 runs',
+        playerOfMatch: 'V. Kohli (78* off 46)',
+      },
+      {
+        id: 'icc-4',
+        matchNumber: 4,
+        title: 'South Africa vs Pakistan',
+        shortTitle: 'SA vs PAK',
+        teamA: 'South Africa',
+        teamAShort: 'SA',
+        teamAFlag: 'SA',
+        teamB: 'Pakistan',
+        teamBShort: 'PAK',
+        teamBFlag: 'PAK',
+        venue: 'Newlands, Cape Town',
+        maxOvers: 20,
+        format: 'T20I',
+        series: 'ICC International Series 2026',
+        status: 'completed',
+        startTime: new Date(nowMs - 1 * 86_400_000).toISOString(),
+        teamAScore: '184/6 (20.0)',
+        teamBScore: '169/7 (20.0)',
+        teamARuns: 184,
+        teamABalls: 120,
+        teamBRuns: 169,
+        teamBBalls: 120,
+        winnerShort: 'SA',
+        resultText: 'South Africa won by 15 runs',
+        playerOfMatch: 'K. Rabada (3/22)',
+      },
+      {
+        id: 'icc-5',
+        matchNumber: 5,
+        title: 'India vs Australia',
+        shortTitle: 'IND vs AUS',
+        teamA: 'India',
+        teamAShort: 'IND',
+        teamAFlag: 'IND',
+        teamB: 'Australia',
+        teamBShort: 'AUS',
+        teamBFlag: 'AUS',
+        venue: 'Narendra Modi Stadium, Ahmedabad',
+        maxOvers: 20,
+        format: 'T20I',
+        series: 'ICC International Series 2026',
+        status: 'upcoming',
+        startTime: new Date(nowMs + 5 * 3_600_000).toISOString(),
+      },
+      {
+        id: 'icc-6',
+        matchNumber: 6,
+        title: 'England vs Pakistan',
+        shortTitle: 'ENG vs PAK',
+        teamA: 'England',
+        teamAShort: 'ENG',
+        teamAFlag: 'ENG',
+        teamB: 'Pakistan',
+        teamBShort: 'PAK',
+        teamBFlag: 'PAK',
+        venue: "Lord's Cricket Ground, London",
+        maxOvers: 50,
+        format: 'ODI',
+        series: 'ICC Champions Trophy Series',
+        status: 'upcoming',
+        startTime: new Date(nowMs + 1 * 86_400_000 + 2 * 3_600_000).toISOString(),
+      },
+      {
+        id: 'icc-7',
+        matchNumber: 7,
+        title: 'South Africa vs New Zealand',
+        shortTitle: 'SA vs NZ',
+        teamA: 'South Africa',
+        teamAShort: 'SA',
+        teamAFlag: 'SA',
+        teamB: 'New Zealand',
+        teamBShort: 'NZ',
+        teamBFlag: 'NZ',
+        venue: 'Wanderers Stadium, Johannesburg',
+        maxOvers: 90,
+        format: 'TEST',
+        series: 'ICC World Test Championship',
+        status: 'upcoming',
+        startTime: new Date(nowMs + 2 * 86_400_000 + 4 * 3_600_000).toISOString(),
+      },
+      {
+        id: 'icc-8',
+        matchNumber: 8,
+        title: 'Sri Lanka vs West Indies',
+        shortTitle: 'SL vs WI',
+        teamA: 'Sri Lanka',
+        teamAShort: 'SL',
+        teamAFlag: 'SL',
+        teamB: 'West Indies',
+        teamBShort: 'WI',
+        teamBFlag: 'WI',
+        venue: 'R. Premadasa Stadium, Colombo',
+        maxOvers: 20,
+        format: 'T20I',
+        series: 'ICC International Series 2026',
+        status: 'upcoming',
+        startTime: new Date(nowMs + 3 * 86_400_000 + 3 * 3_600_000).toISOString(),
+      },
+    ];
+
+    const insertIccFixture = this.db.prepare(
+      `INSERT OR IGNORE INTO matches (
+        id, title, short_title, team_a, team_a_short, team_b, team_b_short,
+        venue, max_overs, status, category, format, series, team_a_flag, team_b_flag,
+        current_cycle, paused, is_demo,
+        match_number, start_time, team_a_score, team_b_score,
+        team_a_runs, team_a_balls, team_b_runs, team_b_balls,
+        winner_short, result_text, player_of_match, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'icc', ?, ?, ?, ?, 1, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+
+    for (const f of iccFixtures) {
+      insertIccFixture.run(
+        f.id,
+        f.title,
+        f.shortTitle,
+        f.teamA,
+        f.teamAShort,
+        f.teamB,
+        f.teamBShort,
+        f.venue,
+        f.maxOvers,
+        f.status,
+        f.format,
+        f.series,
+        f.teamAFlag,
+        f.teamBFlag,
         f.matchNumber,
         f.startTime,
         f.teamAScore ?? null,
@@ -614,16 +886,19 @@ export class Database {
     return rows.map(mapMatchRow);
   }
 
-  getTournamentStandings(): {
+  getTournamentStandings(category: 'kpl' | 'icc' = 'kpl'): {
     standings: StandingRow[];
     rankings: TeamRankingRow[];
   } {
-    const allMatches = this.listMatches();
+    const allMatches = this.listMatches().filter(
+      (m) => (m.category ?? 'kpl') === category,
+    );
     const teamMap = new Map<
       string,
       {
         team: string;
         short: string;
+        flag: string | null;
         played: number;
         won: number;
         lost: number;
@@ -637,12 +912,13 @@ export class Database {
       }
     >();
 
-    const ensureTeam = (name: string, short: string) => {
+    const ensureTeam = (name: string, short: string, flag?: string | null) => {
       let entry = teamMap.get(short);
       if (!entry) {
         entry = {
           team: name,
           short,
+          flag: flag ?? null,
           played: 0,
           won: 0,
           lost: 0,
@@ -655,14 +931,16 @@ export class Database {
           form: [],
         };
         teamMap.set(short, entry);
+      } else if (flag && !entry.flag) {
+        entry.flag = flag;
       }
       return entry;
     };
 
-    // Ensure every team in the tournament appears in standings even before playing
+    // Ensure every team in the category appears in standings even before playing
     for (const m of allMatches) {
-      ensureTeam(m.teamA, m.teamAShort);
-      ensureTeam(m.teamB, m.teamBShort);
+      ensureTeam(m.teamA, m.teamAShort, m.teamAFlag);
+      ensureTeam(m.teamB, m.teamBShort, m.teamBFlag);
     }
 
     // Aggregate completed tournament matches (excluding looping demo)
@@ -671,8 +949,8 @@ export class Database {
       .sort((a, b) => (a.matchNumber ?? 0) - (b.matchNumber ?? 0));
 
     for (const m of completed) {
-      const a = ensureTeam(m.teamA, m.teamAShort);
-      const b = ensureTeam(m.teamB, m.teamBShort);
+      const a = ensureTeam(m.teamA, m.teamAShort, m.teamAFlag);
+      const b = ensureTeam(m.teamB, m.teamBShort, m.teamBFlag);
       a.played += 1;
       b.played += 1;
 
@@ -759,6 +1037,7 @@ export class Database {
           rank: 0,
           team: t.team,
           short: t.short,
+          flag: t.flag,
           rating,
           winPct,
           points: t.points,

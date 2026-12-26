@@ -29,6 +29,11 @@ export interface MatchRow {
   venue: string;
   maxOvers: number;
   status: 'live' | 'innings_break' | 'upcoming' | 'completed';
+  category?: 'kpl' | 'icc';
+  format?: 'T20' | 'T20I' | 'ODI' | 'TEST';
+  series?: string | null;
+  teamAFlag?: string | null;
+  teamBFlag?: string | null;
   currentCycle: number;
   paused: boolean;
   isDemo: boolean;
@@ -50,6 +55,7 @@ export interface StandingRow {
   rank: number;
   team: string;
   short: string;
+  flag?: string | null;
   played: number;
   won: number;
   lost: number;
@@ -68,6 +74,7 @@ export interface TeamRankingRow {
   rank: number;
   team: string;
   short: string;
+  flag?: string | null;
   rating: number;
   winPct: number;
   points: number;

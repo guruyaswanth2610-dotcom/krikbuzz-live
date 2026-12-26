@@ -1,16 +1,23 @@
-import { Calendar, CheckCircle2, Flame, MapPin, Radio, Trophy } from 'lucide-react';
+import { Calendar, CheckCircle2, Flame, Globe2, MapPin, Radio, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import type { MatchInfo, StandingRow, TeamRankingRow } from '../types';
+import { TeamFlag } from './TeamFlag';
+
+interface StandingsBundle {
+  tournament: string;
+  standings: StandingRow[];
+  rankings: TeamRankingRow[];
+}
 
 interface Props {
   matches: MatchInfo[];
-  standings: StandingRow[];
-  rankings: TeamRankingRow[];
-  tournament: string;
+  kpl: StandingsBundle;
+  icc: StandingsBundle;
   loading: boolean;
   onSelectLiveMatch: () => void;
 }
 
+type CategoryFilter = 'all' | 'kpl' | 'icc';
 type MatchFilter = 'all' | 'live' | 'upcoming' | 'completed';
 
 function formatMatchTime(iso?: string | null): string {
@@ -28,51 +35,103 @@ function formatMatchTime(iso?: string | null): string {
 
 export function MatchesStandingsPanel({
   matches,
-  standings,
-  rankings,
-  tournament,
+  kpl,
+  icc,
   loading,
   onSelectLiveMatch,
 }: Props) {
+  const [category, setCategory] = useState<CategoryFilter>('all');
   const [filter, setFilter] = useState<MatchFilter>('all');
+  const [tableTab, setTableTab] = useState<'kpl' | 'icc'>('icc');
+
+  const handleCategoryChange = (next: CategoryFilter) => {
+    setCategory(next);
+    if (next === 'kpl' || next === 'icc') {
+      setTableTab(next);
+    }
+  };
 
   const filteredMatches = matches.filter((m) => {
+    const cat = m.category ?? 'kpl';
+    if (category !== 'all' && cat !== category) return false;
     if (filter === 'all') return true;
     if (filter === 'live') return m.status === 'live' || m.status === 'innings_break';
     return m.status === filter;
   });
 
+  const activeTable = tableTab === 'icc' ? icc : kpl;
+  const iccCount = matches.filter((m) => m.category === 'icc').length;
+  const kplCount = matches.filter((m) => (m.category ?? 'kpl') === 'kpl').length;
+
   if (loading) {
     return (
       <div className="loading-state" role="status">
         <div className="spinner" />
-        <p>Loading tournament schedule & points table…</p>
+        <p>Loading ICC & KPL fixtures, standings & rankings…</p>
       </div>
     );
   }
 
   return (
     <div className="tournament-view">
-      {/* Tournament header */}
+      {/* Banner + Series switcher */}
       <section className="tournament-banner">
-        <div>
-          <span className="summary-badge">
-            <Trophy size={13} /> {tournament}
-          </span>
-          <h2>Matches, Standings & Team Rankings</h2>
-          <p className="muted-sm">
-            Top 4 teams qualify for the playoffs. Ranked by Points (2 for win, 1 for tie) then Net Run Rate (NRR).
-          </p>
+        <div className="banner-flex">
+          <div>
+            <span className="summary-badge">
+              <Globe2 size={13} /> ICC International & KPL 2026
+            </span>
+            <h2>Matches, Points Table & Team Rankings</h2>
+            <p className="muted-sm">
+              Track live league cricket and ICC international fixtures (T20I, ODI & Test) with live standings and country rankings.
+            </p>
+          </div>
+
+          <div className="series-switcher" role="tablist" aria-label="Series filter">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={category === 'all'}
+              className={category === 'all' ? 'active' : ''}
+              onClick={() => handleCategoryChange('all')}
+            >
+              All ({matches.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={category === 'icc'}
+              className={category === 'icc' ? 'active' : ''}
+              onClick={() => handleCategoryChange('icc')}
+            >
+              <Globe2 size={13} /> ICC ({iccCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={category === 'kpl'}
+              className={category === 'kpl' ? 'active' : ''}
+              onClick={() => handleCategoryChange('kpl')}
+            >
+              <Trophy size={13} /> KPL ({kplCount})
+            </button>
+          </div>
         </div>
       </section>
 
       <div className="tournament-grid">
         {/* Fixtures column */}
-        <section className="panel" aria-label="Tournament matches">
+        <section className="panel" aria-label="Matches list">
           <div className="panel-body">
             <div className="fixtures-header">
-              <h3>Matches</h3>
-              <div className="filter-pills" role="tablist" aria-label="Filter matches">
+              <h3>
+                {category === 'icc'
+                  ? 'ICC International Matches'
+                  : category === 'kpl'
+                    ? 'KPL League Matches'
+                    : 'All Matches'}
+              </h3>
+              <div className="filter-pills" role="tablist" aria-label="Filter matches by status">
                 {(
                   [
                     { id: 'all', label: 'All' },
@@ -96,23 +155,43 @@ export function MatchesStandingsPanel({
             </div>
 
             {filteredMatches.length === 0 ? (
-              <div className="empty-state sm">No matches in this filter.</div>
+              <div className="empty-state sm">No matches match this filter.</div>
             ) : (
               <div className="fixture-list">
                 {filteredMatches.map((m) => {
                   const isLive =
                     m.status === 'live' || m.status === 'innings_break';
                   const isCompleted = m.status === 'completed';
+                  const isIcc = m.category === 'icc';
 
                   return (
                     <article
                       key={m.id}
-                      className={`fixture-card ${isLive ? 'fixture-live' : ''}`}
+                      className={`fixture-card ${isLive ? 'fixture-live' : ''} ${
+                        isIcc ? 'fixture-icc' : ''
+                      }`}
                     >
                       <div className="fixture-top">
-                        <span className="fixture-num">
-                          Match {m.matchNumber ?? '•'} • T20 ({m.maxOvers} ov)
-                        </span>
+                        <div className="fixture-top-left">
+                          <span
+                            className={`format-badge ${
+                              m.format === 'TEST'
+                                ? 'fmt-test'
+                                : m.format === 'ODI'
+                                  ? 'fmt-odi'
+                                  : isIcc
+                                    ? 'fmt-t20i'
+                                    : 'fmt-t20'
+                            }`}
+                          >
+                            {m.format || 'T20'}
+                          </span>
+                          <span className="fixture-num">
+                            {isIcc
+                              ? m.series || 'ICC International'
+                              : `KPL Match ${m.matchNumber ?? '•'}`}
+                          </span>
+                        </div>
                         {isLive ? (
                           <span className="status-pill status-live">
                             <Radio size={11} className="pulse-icon" /> LIVE
@@ -137,7 +216,11 @@ export function MatchesStandingsPanel({
                                 : ''
                             }`}
                           >
-                            <span className="team-badge">{m.teamAShort}</span>
+                            <TeamFlag
+                              code={m.teamAFlag}
+                              fallbackShort={m.teamAShort}
+                              label={m.teamA}
+                            />
                             {m.teamA}
                           </span>
                           <span className="fixture-score">
@@ -157,7 +240,11 @@ export function MatchesStandingsPanel({
                                 : ''
                             }`}
                           >
-                            <span className="team-badge">{m.teamBShort}</span>
+                            <TeamFlag
+                              code={m.teamBFlag}
+                              fallbackShort={m.teamBShort}
+                              label={m.teamB}
+                            />
                             {m.teamB}
                           </span>
                           <span className="fixture-score">
@@ -211,8 +298,29 @@ export function MatchesStandingsPanel({
             <div className="panel-body">
               <div className="fixtures-header">
                 <h3>Points Table</h3>
-                <span className="open-badge">TOP 4 QUALIFY</span>
+                <div className="filter-pills" role="tablist" aria-label="Switch standings table">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tableTab === 'icc'}
+                    className={`filter-pill ${tableTab === 'icc' ? 'active' : ''}`}
+                    onClick={() => setTableTab('icc')}
+                  >
+                    <Globe2 size={11} /> ICC
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tableTab === 'kpl'}
+                    className={`filter-pill ${tableTab === 'kpl' ? 'active' : ''}`}
+                    onClick={() => setTableTab('kpl')}
+                  >
+                    <Trophy size={11} /> KPL
+                  </button>
+                </div>
               </div>
+
+              <p className="muted-sm">{activeTable.tournament} • Top 4 highlighted</p>
 
               <div className="table-scroll">
                 <table className="stats-table standings-table">
@@ -229,7 +337,7 @@ export function MatchesStandingsPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {standings.map((row) => (
+                    {activeTable.standings.map((row) => (
                       <tr
                         key={row.short}
                         className={`${row.qualified ? 'row-qual' : ''} ${
@@ -239,7 +347,12 @@ export function MatchesStandingsPanel({
                         <td className="num strong">{row.rank}</td>
                         <td>
                           <div className="standing-team">
-                            <span className="team-badge sm">{row.short}</span>
+                            <TeamFlag
+                              code={row.flag}
+                              fallbackShort={row.short}
+                              size="sm"
+                              label={row.team}
+                            />
                             <span className="tbl-name">{row.team}</span>
                           </div>
                         </td>
@@ -291,24 +404,32 @@ export function MatchesStandingsPanel({
             <div className="panel-body">
               <div className="section-title-row">
                 <Flame size={16} className="gold-icon" />
-                <h3>T20 Team Rankings</h3>
+                <h3>
+                  {tableTab === 'icc' ? 'ICC Team Rankings' : 'KPL Power Rankings'}
+                </h3>
               </div>
               <ol className="ranking-list">
-                {rankings.map((t) => (
+                {activeTable.rankings.map((t) => (
                   <li key={t.short} className="ranking-row">
                     <span className={`lb-rank rank-${t.rank}`}>#{t.rank}</span>
+                    <TeamFlag
+                      code={t.flag}
+                      fallbackShort={t.short}
+                      label={t.team}
+                    />
                     <div className="ranking-info">
                       <div className="ranking-top">
                         <span className="lb-name">{t.team}</span>
-                        <span className="rating-pill">
-                          {t.rating} RTG
-                        </span>
+                        <span className="rating-pill">{t.rating} RTG</span>
                       </div>
                       <div className="rating-track" aria-hidden="true">
                         <div
                           className="rating-fill"
                           style={{
-                            width: `${Math.max(15, Math.min(100, ((t.rating - 60) / 80) * 100))}%`,
+                            width: `${Math.max(
+                              15,
+                              Math.min(100, ((t.rating - 60) / 80) * 100),
+                            )}%`,
                           }}
                         />
                       </div>

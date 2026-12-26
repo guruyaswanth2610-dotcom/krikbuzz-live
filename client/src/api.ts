@@ -86,6 +86,16 @@ export const api = {
       season: string;
       standings: StandingRow[];
       rankings: TeamRankingRow[];
+      kpl: {
+        tournament: string;
+        standings: StandingRow[];
+        rankings: TeamRankingRow[];
+      };
+      icc: {
+        tournament: string;
+        standings: StandingRow[];
+        rankings: TeamRankingRow[];
+      };
     }>('/api/standings');
   },
   getMatch(matchId: string) {

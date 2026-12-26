@@ -60,9 +60,24 @@ export function App() {
 
   const [page, setPage] = useState<AppPage>('live');
   const [tournamentMatches, setTournamentMatches] = useState<MatchInfo[]>([]);
-  const [standings, setStandings] = useState<StandingRow[]>([]);
-  const [rankings, setRankings] = useState<TeamRankingRow[]>([]);
-  const [tournamentName, setTournamentName] = useState('Krikbuzz Premier League 2026');
+  const [kplTable, setKplTable] = useState<{
+    tournament: string;
+    standings: StandingRow[];
+    rankings: TeamRankingRow[];
+  }>({
+    tournament: 'Krikbuzz Premier League 2026',
+    standings: [],
+    rankings: [],
+  });
+  const [iccTable, setIccTable] = useState<{
+    tournament: string;
+    standings: StandingRow[];
+    rankings: TeamRankingRow[];
+  }>({
+    tournament: 'ICC International Standings 2026',
+    standings: [],
+    rankings: [],
+  });
   const [standingsLoading, setStandingsLoading] = useState(false);
 
   const [token, setToken] = useState<string | null>(() =>
@@ -135,9 +150,8 @@ export function App() {
         api.getStandings(),
       ]);
       setTournamentMatches(matchesRes.matches);
-      setStandings(standingsRes.standings);
-      setRankings(standingsRes.rankings);
-      setTournamentName(standingsRes.tournament);
+      setKplTable(standingsRes.kpl);
+      setIccTable(standingsRes.icc);
     } catch {
       // keep existing state on transient offline error
     } finally {
@@ -527,9 +541,8 @@ export function App() {
             matches={tournamentMatches.map((m) =>
               m.id === MATCH_ID && scorecard ? { ...m, scorecard } : m,
             )}
-            standings={standings}
-            rankings={rankings}
-            tournament={tournamentName}
+            kpl={kplTable}
+            icc={iccTable}
             loading={standingsLoading && tournamentMatches.length === 0}
             onSelectLiveMatch={() => setPage('live')}
           />

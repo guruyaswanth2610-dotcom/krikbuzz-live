@@ -386,18 +386,33 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
     assert.match(refuseQ.data.answer, /can't answer/i);
   });
 
-  it('GET /api/matches and GET /api/standings return live/upcoming/completed matches, points table & rankings', async () => {
+  it('GET /api/matches and GET /api/standings return KPL + ICC matches with flags, points tables & rankings', async () => {
     const matchesRes = await jsonReq('/api/matches');
     assert.equal(matchesRes.status, 200);
-    const list = matchesRes.data.matches as Array<{ id: string; status: string }>;
+    const list = matchesRes.data.matches as Array<{
+      id: string;
+      status: string;
+      category?: string;
+      teamAFlag?: string | null;
+      teamBFlag?: string | null;
+      format?: string;
+    }>;
     assert.equal(list[0].id, 'demo');
     assert.ok(list.some((m) => m.status === 'upcoming'));
     assert.ok(list.some((m) => m.status === 'completed'));
+    const iccMatches = list.filter((m) => m.category === 'icc');
+    assert.ok(iccMatches.length >= 6);
+    assert.ok(iccMatches.every((m) => Boolean(m.teamAFlag && m.teamBFlag)));
+    assert.ok(iccMatches.some((m) => m.format === 'T20I'));
+    assert.ok(iccMatches.some((m) => m.format === 'ODI'));
+    assert.ok(iccMatches.some((m) => m.format === 'TEST'));
 
     const stRes = await jsonReq('/api/standings');
     assert.equal(stRes.status, 200);
     assert.equal(stRes.data.standings.length, 6);
     assert.equal(stRes.data.rankings.length, 6);
+    assert.ok(stRes.data.icc.standings.length >= 6);
+    assert.ok(stRes.data.icc.standings.every((s: { flag?: string }) => Boolean(s.flag)));
     // Verify standings sorted by points desc, then NRR desc
     for (let i = 1; i < stRes.data.standings.length; i++) {
       const prev = stRes.data.standings[i - 1];
@@ -409,5 +424,10 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
     }
     assert.equal(stRes.data.standings[0].qualified, true);
     assert.equal(stRes.data.standings[4].qualified, false);
+
+    // Query parameter ?category=icc returns ICC table at top level
+    const iccOnly = await jsonReq('/api/standings?category=icc');
+    assert.equal(iccOnly.status, 200);
+    assert.equal(iccOnly.data.standings[0].flag, 'IND');
   });
 });

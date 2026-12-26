@@ -154,13 +154,29 @@ export function createApp(
     res.json({ matches });
   });
 
-  app.get('/api/standings', (_req, res) => {
-    const { standings, rankings } = db.getTournamentStandings();
+  app.get('/api/standings', (req, res) => {
+    const category = req.query.category === 'icc' ? 'icc' : 'kpl';
+    const kpl = db.getTournamentStandings('kpl');
+    const icc = db.getTournamentStandings('icc');
+    const active = category === 'icc' ? icc : kpl;
     res.json({
-      tournament: 'Krikbuzz Premier League 2026',
+      tournament:
+        category === 'icc'
+          ? 'ICC International Standings 2026'
+          : 'Krikbuzz Premier League 2026',
       season: '2026',
-      standings,
-      rankings,
+      standings: active.standings,
+      rankings: active.rankings,
+      kpl: {
+        tournament: 'Krikbuzz Premier League 2026',
+        standings: kpl.standings,
+        rankings: kpl.rankings,
+      },
+      icc: {
+        tournament: 'ICC International Standings 2026',
+        standings: icc.standings,
+        rankings: icc.rankings,
+      },
     });
   });
 
