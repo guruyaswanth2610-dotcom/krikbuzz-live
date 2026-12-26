@@ -385,4 +385,29 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
     assert.equal(refuseQ.data.refused, true);
     assert.match(refuseQ.data.answer, /can't answer/i);
   });
+
+  it('GET /api/matches and GET /api/standings return live/upcoming/completed matches, points table & rankings', async () => {
+    const matchesRes = await jsonReq('/api/matches');
+    assert.equal(matchesRes.status, 200);
+    const list = matchesRes.data.matches as Array<{ id: string; status: string }>;
+    assert.equal(list[0].id, 'demo');
+    assert.ok(list.some((m) => m.status === 'upcoming'));
+    assert.ok(list.some((m) => m.status === 'completed'));
+
+    const stRes = await jsonReq('/api/standings');
+    assert.equal(stRes.status, 200);
+    assert.equal(stRes.data.standings.length, 6);
+    assert.equal(stRes.data.rankings.length, 6);
+    // Verify standings sorted by points desc, then NRR desc
+    for (let i = 1; i < stRes.data.standings.length; i++) {
+      const prev = stRes.data.standings[i - 1];
+      const curr = stRes.data.standings[i];
+      assert.ok(
+        prev.points > curr.points ||
+          (prev.points === curr.points && prev.netRunRate >= curr.netRunRate),
+      );
+    }
+    assert.equal(stRes.data.standings[0].qualified, true);
+    assert.equal(stRes.data.standings[4].qualified, false);
+  });
 });

@@ -81,7 +81,8 @@ When no key is set, Krikbuzz Live runs with its fast, zero-hallucination **local
 | `POST /api/auth/signup` | Public | `{ email, password, name }` → `201 { token, user }` (always role `fan`) |
 | `POST /api/auth/login` | Public | `{ email, password }` → `200 { token, user }` |
 | `GET /api/auth/me` | Bearer | Returns authenticated user profile |
-| `GET /api/matches` | Public | Lists matches with live scorecards |
+| `GET /api/matches` | Public | Lists live, upcoming, and completed tournament matches |
+| `GET /api/standings` | Public | Returns tournament points table (P, W, L, NRR, PTS, form) & T20 team rankings |
 | `GET /api/matches/:id` | Public | Match details + full scorecard |
 | `GET /api/matches/:id/balls?since=<seq>` | Public | `{ balls: [...] }` strictly after `seq`, ordered ascending |
 | `WS /ws?matchId=<id>&since=<seq>` | Public | Replays missed balls first, then live JSON events (`type: "ball"`, increasing `seq`) |

@@ -1,5 +1,7 @@
 import {
+  BarChart3,
   Bot,
+  Calendar,
   ClipboardList,
   LogOut,
   MessageSquare,
@@ -15,9 +17,11 @@ import { AskPanel } from './components/AskPanel';
 import { AuthModal } from './components/AuthModal';
 import { BallFeed } from './components/BallFeed';
 import { ChatPanel } from './components/ChatPanel';
+import { MatchesStandingsPanel } from './components/MatchesStandingsPanel';
 import { PredictionsPanel } from './components/PredictionsPanel';
 import { Scoreboard } from './components/Scoreboard';
 import { ScorecardTab } from './components/ScorecardTab';
+import { TeamComparison } from './components/TeamComparison';
 import type {
   AskMessage,
   BallOutcome,
@@ -29,6 +33,8 @@ import type {
   MatchInfo,
   Prediction,
   Scorecard,
+  StandingRow,
+  TeamRankingRow,
   User,
 } from './types';
 import { useMatchSocket } from './useMatchSocket';
@@ -37,9 +43,10 @@ const MATCH_ID = 'demo';
 const TOKEN_KEY = 'krikbuzz_token';
 const SCORE_CACHE_KEY = 'krikbuzz_offline_snapshot';
 
-type LeftTab = 'feed' | 'scorecard';
+type AppPage = 'live' | 'matches';
+type LeftTab = 'feed' | 'scorecard' | 'compare';
 type RightTab = 'predict' | 'chat' | 'ask';
-type MobileTab = 'feed' | 'scorecard' | 'predict' | 'chat' | 'ask';
+type MobileTab = 'feed' | 'scorecard' | 'compare' | 'predict' | 'chat' | 'ask';
 
 export function App() {
   const [match, setMatch] = useState<MatchInfo | null>(null);
@@ -50,6 +57,13 @@ export function App() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [askMessages, setAskMessages] = useState<AskMessage[]>([]);
+
+  const [page, setPage] = useState<AppPage>('live');
+  const [tournamentMatches, setTournamentMatches] = useState<MatchInfo[]>([]);
+  const [standings, setStandings] = useState<StandingRow[]>([]);
+  const [rankings, setRankings] = useState<TeamRankingRow[]>([]);
+  const [tournamentName, setTournamentName] = useState('Krikbuzz Premier League 2026');
+  const [standingsLoading, setStandingsLoading] = useState(false);
 
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_KEY),
@@ -111,6 +125,31 @@ export function App() {
   useEffect(() => {
     void refreshPredictions();
   }, [refreshPredictions]);
+
+  // Load tournament matches, standings & team rankings
+  const loadTournament = useCallback(async () => {
+    setStandingsLoading(true);
+    try {
+      const [matchesRes, standingsRes] = await Promise.all([
+        api.getMatches(),
+        api.getStandings(),
+      ]);
+      setTournamentMatches(matchesRes.matches);
+      setStandings(standingsRes.standings);
+      setRankings(standingsRes.rankings);
+      setTournamentName(standingsRes.tournament);
+    } catch {
+      // keep existing state on transient offline error
+    } finally {
+      setStandingsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (page === 'matches') {
+      void loadTournament();
+    }
+  }, [page, loadTournament]);
 
   // Initial match hydration (with offline snapshot fallback)
   const loadInitial = useCallback(async () => {
@@ -399,11 +438,30 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-dot" aria-hidden="true" />
-          <span className="brand-name">
-            Krikbuzz <span className="brand-accent">Live</span>
-          </span>
+        <div className="topbar-left">
+          <div className="brand" onClick={() => setPage('live')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setPage('live'); }}>
+            <span className="brand-dot" aria-hidden="true" />
+            <span className="brand-name">
+              Krikbuzz <span className="brand-accent">Live</span>
+            </span>
+          </div>
+
+          <nav className="top-nav" aria-label="Primary navigation">
+            <button
+              type="button"
+              className={page === 'live' ? 'active' : ''}
+              onClick={() => setPage('live')}
+            >
+              <Radio size={13} /> <span>Live</span>
+            </button>
+            <button
+              type="button"
+              className={page === 'matches' ? 'active' : ''}
+              onClick={() => setPage('matches')}
+            >
+              <Calendar size={13} /> <span>Matches & Table</span>
+            </button>
+          </nav>
         </div>
 
         <div className="topbar-actions">
@@ -464,7 +522,18 @@ export function App() {
       )}
 
       <main className="main-content">
-        {loading ? (
+        {page === 'matches' ? (
+          <MatchesStandingsPanel
+            matches={tournamentMatches.map((m) =>
+              m.id === MATCH_ID && scorecard ? { ...m, scorecard } : m,
+            )}
+            standings={standings}
+            rankings={rankings}
+            tournament={tournamentName}
+            loading={standingsLoading && tournamentMatches.length === 0}
+            onSelectLiveMatch={() => setPage('live')}
+          />
+        ) : loading ? (
           <div className="loading-state" role="status">
             <div className="spinner" />
             <p>Connecting to live match centre…</p>
@@ -494,11 +563,12 @@ export function App() {
             />
 
             {/* Mobile unified tab bar */}
-            <nav className="mobile-tabs" aria-label="Match sections">
+            <nav className="mobile-tabs six-tabs" aria-label="Match sections">
               {(
                 [
                   { id: 'feed', label: 'Feed', icon: Radio },
                   { id: 'scorecard', label: 'Card', icon: ClipboardList },
+                  { id: 'compare', label: 'Compare', icon: BarChart3 },
                   { id: 'predict', label: 'Predict', icon: Trophy },
                   { id: 'chat', label: 'Chat', icon: MessageSquare },
                   { id: 'ask', label: 'Ask AI', icon: Bot },
@@ -520,7 +590,9 @@ export function App() {
             <div className="workspace-grid">
               <section
                 className={`panel left-panel ${
-                  mobileTab === 'feed' || mobileTab === 'scorecard'
+                  mobileTab === 'feed' ||
+                  mobileTab === 'scorecard' ||
+                  mobileTab === 'compare'
                     ? 'mobile-show'
                     : 'mobile-hide'
                 }`}
@@ -533,7 +605,7 @@ export function App() {
                     className={leftTab === 'feed' ? 'active' : ''}
                     onClick={() => setLeftTab('feed')}
                   >
-                    <Radio size={14} /> Ball-by-Ball
+                    <Radio size={14} /> Commentary
                   </button>
                   <button
                     type="button"
@@ -544,21 +616,34 @@ export function App() {
                   >
                     <ClipboardList size={14} /> Scorecard
                   </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={leftTab === 'compare'}
+                    className={leftTab === 'compare' ? 'active' : ''}
+                    onClick={() => setLeftTab('compare')}
+                  >
+                    <BarChart3 size={14} /> Compare
+                  </button>
                 </div>
 
                 {/* Render based on active tab */}
                 <div className="desktop-only">
                   {leftTab === 'feed' ? (
-                    <BallFeed balls={balls} summaries={summaries} />
-                  ) : (
+                    <BallFeed balls={balls} summaries={summaries} scorecard={scorecard} />
+                  ) : leftTab === 'scorecard' ? (
                     <ScorecardTab scorecard={scorecard} />
+                  ) : (
+                    <TeamComparison scorecard={scorecard} />
                   )}
                 </div>
                 <div className="mobile-only">
                   {mobileTab === 'feed' ? (
-                    <BallFeed balls={balls} summaries={summaries} />
-                  ) : (
+                    <BallFeed balls={balls} summaries={summaries} scorecard={scorecard} />
+                  ) : mobileTab === 'scorecard' ? (
                     <ScorecardTab scorecard={scorecard} />
+                  ) : (
+                    <TeamComparison scorecard={scorecard} />
                   )}
                 </div>
               </section>

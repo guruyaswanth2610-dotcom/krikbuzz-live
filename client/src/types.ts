@@ -67,6 +67,7 @@ export interface InningsScorecard {
   extras: number;
   fours: number;
   sixes: number;
+  dotBalls?: number;
   completed: boolean;
   batting: BattingRow[];
   bowling: BowlingRow[];
@@ -130,12 +131,51 @@ export interface MatchInfo {
   teamBShort: string;
   venue: string;
   maxOvers: number;
-  status: 'live' | 'innings_break' | 'completed';
+  status: 'live' | 'innings_break' | 'upcoming' | 'completed';
   currentCycle: number;
   paused: boolean;
   isDemo: boolean;
-  scorecard?: Scorecard;
+  matchNumber?: number | null;
+  startTime?: string | null;
+  teamAScore?: string | null;
+  teamBScore?: string | null;
+  winnerShort?: string | null;
+  resultText?: string | null;
+  playerOfMatch?: string | null;
+  scorecard?: Scorecard | null;
   lastSeq?: number;
+}
+
+export interface StandingRow {
+  rank: number;
+  team: string;
+  short: string;
+  played: number;
+  won: number;
+  lost: number;
+  tied: number;
+  points: number;
+  runsFor: number;
+  ballsFaced: number;
+  runsAgainst: number;
+  ballsBowled: number;
+  netRunRate: number;
+  form: Array<'W' | 'L' | 'T'>;
+  qualified: boolean;
+}
+
+export interface TeamRankingRow {
+  rank: number;
+  team: string;
+  short: string;
+  rating: number;
+  winPct: number;
+  points: number;
+  netRunRate: number;
+  played: number;
+  won: number;
+  avgScore: number;
+  form: Array<'W' | 'L' | 'T'>;
 }
 
 export interface BallRecord {

@@ -7,6 +7,8 @@ import type {
   MatchInfo,
   Prediction,
   Scorecard,
+  StandingRow,
+  TeamRankingRow,
   User,
 } from './types';
 
@@ -74,6 +76,17 @@ export const api = {
   },
   me(token: string) {
     return request<{ user: User }>('/api/auth/me', { token });
+  },
+  getMatches() {
+    return request<{ matches: MatchInfo[] }>('/api/matches');
+  },
+  getStandings() {
+    return request<{
+      tournament: string;
+      season: string;
+      standings: StandingRow[];
+      rankings: TeamRankingRow[];
+    }>('/api/standings');
   },
   getMatch(matchId: string) {
     return request<{ match: MatchInfo; scorecard: Scorecard; lastSeq: number }>(

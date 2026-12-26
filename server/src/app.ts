@@ -135,6 +135,13 @@ export function createApp(
   // ========================================================================
   app.get('/api/matches', (_req, res) => {
     const matches = db.listMatches().map((match) => {
+      if (match.status === 'upcoming' || (match.status === 'completed' && !match.isDemo)) {
+        return {
+          ...match,
+          scorecard: null,
+          lastSeq: 0,
+        };
+      }
       const cycleBalls = db.getCycleBalls(match.id, match.currentCycle);
       const summaries = db.getInningsSummaries(match.id, match.currentCycle);
       const scorecard = computeScorecard(match, cycleBalls, summaries);
@@ -145,6 +152,16 @@ export function createApp(
       };
     });
     res.json({ matches });
+  });
+
+  app.get('/api/standings', (_req, res) => {
+    const { standings, rankings } = db.getTournamentStandings();
+    res.json({
+      tournament: 'Krikbuzz Premier League 2026',
+      season: '2026',
+      standings,
+      rankings,
+    });
   });
 
   app.get('/api/matches/:id', (req, res) => {

@@ -129,6 +129,7 @@ export function computeInningsScorecard(
   let extras = 0;
   let fours = 0;
   let sixes = 0;
+  let dotBalls = 0;
 
   const batterMap = new Map<string, BattingRow>();
   const bowlerMap = new Map<string, BowlingRow>();
@@ -180,6 +181,7 @@ export function computeInningsScorecard(
     runs += ball.totalRuns;
     extras += ball.extras;
     if (ball.isLegal) legalBalls += 1;
+    if (ball.isLegal && ball.totalRuns === 0 && !ball.isWicket) dotBalls += 1;
     if (ball.runsBat === 4) fours += 1;
     if (ball.runsBat === 6) sixes += 1;
 
@@ -295,6 +297,7 @@ export function computeInningsScorecard(
     extras,
     fours,
     sixes,
+    dotBalls,
     completed,
     batting,
     bowling,

@@ -14,6 +14,8 @@ import type {
   LeaderboardEntry,
   MatchRow,
   PredictionRecord,
+  StandingRow,
+  TeamRankingRow,
   UserPublic,
   UserRole,
   UserRow,
@@ -45,6 +47,17 @@ function mapMatchRow(row: Record<string, unknown>): MatchRow {
     currentCycle: Number(row.current_cycle),
     paused: Number(row.paused) === 1,
     isDemo: Number(row.is_demo) === 1,
+    matchNumber: row.match_number == null ? null : Number(row.match_number),
+    startTime: row.start_time ? String(row.start_time) : null,
+    teamAScore: row.team_a_score ? String(row.team_a_score) : null,
+    teamBScore: row.team_b_score ? String(row.team_b_score) : null,
+    teamARuns: row.team_a_runs == null ? null : Number(row.team_a_runs),
+    teamABalls: row.team_a_balls == null ? null : Number(row.team_a_balls),
+    teamBRuns: row.team_b_runs == null ? null : Number(row.team_b_runs),
+    teamBBalls: row.team_b_balls == null ? null : Number(row.team_b_balls),
+    winnerShort: row.winner_short ? String(row.winner_short) : null,
+    resultText: row.result_text ? String(row.result_text) : null,
+    playerOfMatch: row.player_of_match ? String(row.player_of_match) : null,
     createdAt: String(row.created_at),
   };
 }
@@ -253,6 +266,30 @@ export class Database {
 
       CREATE INDEX IF NOT EXISTS idx_chat_match ON chat_messages(match_id, id DESC);
     `);
+
+    // Safe additive migrations for existing SQLite files
+    const matchCols = this.db
+      .prepare('PRAGMA table_info(matches)')
+      .all() as Array<{ name: string }>;
+    const existingCols = new Set(matchCols.map((c) => c.name));
+    const additions: Array<[string, string]> = [
+      ['match_number', 'INTEGER'],
+      ['start_time', 'TEXT'],
+      ['team_a_score', 'TEXT'],
+      ['team_b_score', 'TEXT'],
+      ['team_a_runs', 'INTEGER'],
+      ['team_a_balls', 'INTEGER'],
+      ['team_b_runs', 'INTEGER'],
+      ['team_b_balls', 'INTEGER'],
+      ['winner_short', 'TEXT'],
+      ['result_text', 'TEXT'],
+      ['player_of_match', 'TEXT'],
+    ];
+    for (const [col, type] of additions) {
+      if (!existingCols.has(col)) {
+        this.db.exec(`ALTER TABLE matches ADD COLUMN ${col} ${type};`);
+      }
+    }
   }
 
   private seedDefaults(): void {
@@ -267,16 +304,19 @@ export class Database {
       });
     }
 
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
     // Seed always-live demo match with id "demo"
     const existingDemo = this.getMatch('demo');
     if (!existingDemo) {
-      const now = new Date().toISOString();
       this.db
         .prepare(
           `INSERT INTO matches (
             id, title, short_title, team_a, team_a_short, team_b, team_b_short,
-            venue, max_overs, status, current_cycle, paused, is_demo, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', 1, 0, 1, ?)`,
+            venue, max_overs, status, current_cycle, paused, is_demo,
+            match_number, start_time, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', 1, 0, 1, ?, ?, ?)`,
         )
         .run(
           'demo',
@@ -288,8 +328,225 @@ export class Database {
           'BC',
           'Wankhede Stadium, Mumbai',
           config.demoOvers,
-          now,
+          5,
+          nowIso,
+          nowIso,
         );
+    } else if (existingDemo.matchNumber == null) {
+      this.db
+        .prepare('UPDATE matches SET match_number = 5, start_time = ? WHERE id = ?')
+        .run(nowIso, 'demo');
+    }
+
+    // Seed tournament completed & upcoming matches (idempotent)
+    const fixtures: Array<{
+      id: string;
+      matchNumber: number;
+      title: string;
+      shortTitle: string;
+      teamA: string;
+      teamAShort: string;
+      teamB: string;
+      teamBShort: string;
+      venue: string;
+      maxOvers: number;
+      status: 'completed' | 'upcoming';
+      startTime: string;
+      teamAScore?: string;
+      teamBScore?: string;
+      teamARuns?: number;
+      teamABalls?: number;
+      teamBRuns?: number;
+      teamBBalls?: number;
+      winnerShort?: string;
+      resultText?: string;
+      playerOfMatch?: string;
+    }> = [
+      {
+        id: 'kpl-1',
+        matchNumber: 1,
+        title: 'Chennai Kings vs Kolkata Knights',
+        shortTitle: 'CK vs KK',
+        teamA: 'Chennai Kings',
+        teamAShort: 'CK',
+        teamB: 'Kolkata Knights',
+        teamBShort: 'KK',
+        venue: 'M. A. Chidambaram Stadium, Chennai',
+        maxOvers: 20,
+        status: 'completed',
+        startTime: new Date(nowMs - 4 * 86_400_000).toISOString(),
+        teamAScore: '194/5 (20.0)',
+        teamBScore: '176/8 (20.0)',
+        teamARuns: 194,
+        teamABalls: 120,
+        teamBRuns: 176,
+        teamBBalls: 120,
+        winnerShort: 'CK',
+        resultText: 'Chennai Kings won by 18 runs',
+        playerOfMatch: 'R. Gaikwad (72 off 44)',
+      },
+      {
+        id: 'kpl-2',
+        matchNumber: 2,
+        title: 'Delhi Capitals vs Hyderabad Sunrisers',
+        shortTitle: 'DC vs HS',
+        teamA: 'Delhi Capitals',
+        teamAShort: 'DC',
+        teamB: 'Hyderabad Sunrisers',
+        teamBShort: 'HS',
+        venue: 'Arun Jaitley Stadium, Delhi',
+        maxOvers: 20,
+        status: 'completed',
+        startTime: new Date(nowMs - 3 * 86_400_000).toISOString(),
+        teamAScore: '168/7 (20.0)',
+        teamBScore: '171/5 (18.4)',
+        teamARuns: 168,
+        teamABalls: 120,
+        teamBRuns: 171,
+        teamBBalls: 112,
+        winnerShort: 'HS',
+        resultText: 'Hyderabad Sunrisers won by 5 wickets',
+        playerOfMatch: 'H. Klaasen (61* off 31)',
+      },
+      {
+        id: 'kpl-3',
+        matchNumber: 3,
+        title: 'Bengaluru Challengers vs Chennai Kings',
+        shortTitle: 'BC vs CK',
+        teamA: 'Bengaluru Challengers',
+        teamAShort: 'BC',
+        teamB: 'Chennai Kings',
+        teamBShort: 'CK',
+        venue: 'M. Chinnaswamy Stadium, Bengaluru',
+        maxOvers: 20,
+        status: 'completed',
+        startTime: new Date(nowMs - 2 * 86_400_000).toISOString(),
+        teamAScore: '205/4 (20.0)',
+        teamBScore: '199/6 (20.0)',
+        teamARuns: 205,
+        teamABalls: 120,
+        teamBRuns: 199,
+        teamBBalls: 120,
+        winnerShort: 'BC',
+        resultText: 'Bengaluru Challengers won by 6 runs',
+        playerOfMatch: 'V. Kohli (84* off 50)',
+      },
+      {
+        id: 'kpl-4',
+        matchNumber: 4,
+        title: 'Hyderabad Sunrisers vs Mumbai Mavericks',
+        shortTitle: 'HS vs MM',
+        teamA: 'Hyderabad Sunrisers',
+        teamAShort: 'HS',
+        teamB: 'Mumbai Mavericks',
+        teamBShort: 'MM',
+        venue: 'Rajiv Gandhi Intl Stadium, Hyderabad',
+        maxOvers: 20,
+        status: 'completed',
+        startTime: new Date(nowMs - 1 * 86_400_000).toISOString(),
+        teamAScore: '182/6 (20.0)',
+        teamBScore: '185/6 (19.1)',
+        teamARuns: 182,
+        teamABalls: 120,
+        teamBRuns: 185,
+        teamBBalls: 115,
+        winnerShort: 'MM',
+        resultText: 'Mumbai Mavericks won by 4 wickets',
+        playerOfMatch: 'S. Yadav (68 off 36)',
+      },
+      {
+        id: 'kpl-5',
+        matchNumber: 6,
+        title: 'Kolkata Knights vs Delhi Capitals',
+        shortTitle: 'KK vs DC',
+        teamA: 'Kolkata Knights',
+        teamAShort: 'KK',
+        teamB: 'Delhi Capitals',
+        teamBShort: 'DC',
+        venue: 'Eden Gardens, Kolkata',
+        maxOvers: 20,
+        status: 'upcoming',
+        startTime: new Date(nowMs + 3 * 3_600_000).toISOString(),
+      },
+      {
+        id: 'kpl-6',
+        matchNumber: 7,
+        title: 'Chennai Kings vs Mumbai Mavericks',
+        shortTitle: 'CK vs MM',
+        teamA: 'Chennai Kings',
+        teamAShort: 'CK',
+        teamB: 'Mumbai Mavericks',
+        teamBShort: 'MM',
+        venue: 'M. A. Chidambaram Stadium, Chennai',
+        maxOvers: 20,
+        status: 'upcoming',
+        startTime: new Date(nowMs + 1 * 86_400_000).toISOString(),
+      },
+      {
+        id: 'kpl-7',
+        matchNumber: 8,
+        title: 'Bengaluru Challengers vs Hyderabad Sunrisers',
+        shortTitle: 'BC vs HS',
+        teamA: 'Bengaluru Challengers',
+        teamAShort: 'BC',
+        teamB: 'Hyderabad Sunrisers',
+        teamBShort: 'HS',
+        venue: 'M. Chinnaswamy Stadium, Bengaluru',
+        maxOvers: 20,
+        status: 'upcoming',
+        startTime: new Date(nowMs + 2 * 86_400_000).toISOString(),
+      },
+      {
+        id: 'kpl-8',
+        matchNumber: 9,
+        title: 'Kolkata Knights vs Mumbai Mavericks',
+        shortTitle: 'KK vs MM',
+        teamA: 'Kolkata Knights',
+        teamAShort: 'KK',
+        teamB: 'Mumbai Mavericks',
+        teamBShort: 'MM',
+        venue: 'Eden Gardens, Kolkata',
+        maxOvers: 20,
+        status: 'upcoming',
+        startTime: new Date(nowMs + 3 * 86_400_000).toISOString(),
+      },
+    ];
+
+    const insertFixture = this.db.prepare(
+      `INSERT OR IGNORE INTO matches (
+        id, title, short_title, team_a, team_a_short, team_b, team_b_short,
+        venue, max_overs, status, current_cycle, paused, is_demo,
+        match_number, start_time, team_a_score, team_b_score,
+        team_a_runs, team_a_balls, team_b_runs, team_b_balls,
+        winner_short, result_text, player_of_match, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+
+    for (const f of fixtures) {
+      insertFixture.run(
+        f.id,
+        f.title,
+        f.shortTitle,
+        f.teamA,
+        f.teamAShort,
+        f.teamB,
+        f.teamBShort,
+        f.venue,
+        f.maxOvers,
+        f.status,
+        f.matchNumber,
+        f.startTime,
+        f.teamAScore ?? null,
+        f.teamBScore ?? null,
+        f.teamARuns ?? null,
+        f.teamABalls ?? null,
+        f.teamBRuns ?? null,
+        f.teamBBalls ?? null,
+        f.winnerShort ?? null,
+        f.resultText ?? null,
+        f.playerOfMatch ?? null,
+        nowIso,
+      );
     }
   }
 
@@ -347,9 +604,180 @@ export class Database {
   // ---- Matches ----
   listMatches(): MatchRow[] {
     const rows = this.db
-      .prepare('SELECT * FROM matches ORDER BY is_demo DESC, created_at DESC')
+      .prepare(
+        `SELECT * FROM matches
+         ORDER BY is_demo DESC,
+                  CASE status WHEN 'live' THEN 0 WHEN 'innings_break' THEN 0 WHEN 'upcoming' THEN 1 ELSE 2 END,
+                  COALESCE(match_number, 999) ASC`,
+      )
       .all() as Record<string, unknown>[];
     return rows.map(mapMatchRow);
+  }
+
+  getTournamentStandings(): {
+    standings: StandingRow[];
+    rankings: TeamRankingRow[];
+  } {
+    const allMatches = this.listMatches();
+    const teamMap = new Map<
+      string,
+      {
+        team: string;
+        short: string;
+        played: number;
+        won: number;
+        lost: number;
+        tied: number;
+        points: number;
+        runsFor: number;
+        ballsFaced: number;
+        runsAgainst: number;
+        ballsBowled: number;
+        form: Array<'W' | 'L' | 'T'>;
+      }
+    >();
+
+    const ensureTeam = (name: string, short: string) => {
+      let entry = teamMap.get(short);
+      if (!entry) {
+        entry = {
+          team: name,
+          short,
+          played: 0,
+          won: 0,
+          lost: 0,
+          tied: 0,
+          points: 0,
+          runsFor: 0,
+          ballsFaced: 0,
+          runsAgainst: 0,
+          ballsBowled: 0,
+          form: [],
+        };
+        teamMap.set(short, entry);
+      }
+      return entry;
+    };
+
+    // Ensure every team in the tournament appears in standings even before playing
+    for (const m of allMatches) {
+      ensureTeam(m.teamA, m.teamAShort);
+      ensureTeam(m.teamB, m.teamBShort);
+    }
+
+    // Aggregate completed tournament matches (excluding looping demo)
+    const completed = allMatches
+      .filter((m) => !m.isDemo && m.status === 'completed')
+      .sort((a, b) => (a.matchNumber ?? 0) - (b.matchNumber ?? 0));
+
+    for (const m of completed) {
+      const a = ensureTeam(m.teamA, m.teamAShort);
+      const b = ensureTeam(m.teamB, m.teamBShort);
+      a.played += 1;
+      b.played += 1;
+
+      const aRuns = m.teamARuns ?? 0;
+      const aBalls = m.teamABalls ?? m.maxOvers * 6;
+      const bRuns = m.teamBRuns ?? 0;
+      const bBalls = m.teamBBalls ?? m.maxOvers * 6;
+
+      a.runsFor += aRuns;
+      a.ballsFaced += aBalls;
+      a.runsAgainst += bRuns;
+      a.ballsBowled += bBalls;
+
+      b.runsFor += bRuns;
+      b.ballsFaced += bBalls;
+      b.runsAgainst += aRuns;
+      b.ballsBowled += aBalls;
+
+      if (m.winnerShort === m.teamAShort) {
+        a.won += 1;
+        a.points += 2;
+        a.form.push('W');
+        b.lost += 1;
+        b.form.push('L');
+      } else if (m.winnerShort === m.teamBShort) {
+        b.won += 1;
+        b.points += 2;
+        b.form.push('W');
+        a.lost += 1;
+        a.form.push('L');
+      } else {
+        a.tied += 1;
+        b.tied += 1;
+        a.points += 1;
+        b.points += 1;
+        a.form.push('T');
+        b.form.push('T');
+      }
+    }
+
+    const withNrr = Array.from(teamMap.values()).map((t) => {
+      const forRate = t.ballsFaced > 0 ? (t.runsFor * 6) / t.ballsFaced : 0;
+      const againstRate =
+        t.ballsBowled > 0 ? (t.runsAgainst * 6) / t.ballsBowled : 0;
+      const netRunRate = Number((forRate - againstRate).toFixed(3));
+      return {
+        ...t,
+        netRunRate,
+        form: t.form.slice(-5),
+      };
+    });
+
+    const sortedStandings = [...withNrr].sort(
+      (a, b) =>
+        b.points - a.points ||
+        b.netRunRate - a.netRunRate ||
+        b.won - a.won ||
+        a.team.localeCompare(b.team),
+    );
+
+    const standings: StandingRow[] = sortedStandings.map((t, i) => ({
+      rank: i + 1,
+      ...t,
+      qualified: i < 4,
+    }));
+
+    // Power / Team Rankings: combines win%, NRR, points, and average score
+    const rankings: TeamRankingRow[] = withNrr
+      .map((t) => {
+        const winPct =
+          t.played > 0 ? Math.round((t.won / t.played) * 100) : 0;
+        const avgScore =
+          t.played > 0 ? Number((t.runsFor / t.played).toFixed(1)) : 0;
+        const rating = Math.round(
+          Math.max(
+            60,
+            Math.min(
+              150,
+              100 + t.points * 8 + t.netRunRate * 12 + (t.played > 0 ? (winPct - 50) * 0.2 : 0),
+            ),
+          ),
+        );
+        return {
+          rank: 0,
+          team: t.team,
+          short: t.short,
+          rating,
+          winPct,
+          points: t.points,
+          netRunRate: t.netRunRate,
+          played: t.played,
+          won: t.won,
+          avgScore,
+          form: t.form,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.rating - a.rating ||
+          b.points - a.points ||
+          b.netRunRate - a.netRunRate,
+      )
+      .map((t, i) => ({ ...t, rank: i + 1 }));
+
+    return { standings, rankings };
   }
 
   getMatch(id: string): MatchRow | null {
