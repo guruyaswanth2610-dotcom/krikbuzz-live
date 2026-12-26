@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-tests/
+client/dist/
+server/src/**/*.js
+server/tests/**/*.js
+server/data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.tsbuildinfo
+.env
+.DS_Store
