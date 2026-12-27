@@ -3,7 +3,7 @@ services:
     name: krikbuzz-live-api
     runtime: node
     plan: free
-    buildCommand: npm --prefix server install && npm --prefix server run build
+    buildCommand: npm --prefix server install --include=dev && npm --prefix server run build
     startCommand: npm --prefix server start
     healthCheckPath: /api/health
     envVars:
