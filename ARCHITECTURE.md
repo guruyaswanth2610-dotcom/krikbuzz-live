@@ -51,7 +51,7 @@ flowchart TB
     API --> AI
     API --> DB
     AI -->|Verified facts snapshot| CRICKET
-    HUB <-->|Replay query (seq > since)| DB
+    HUB <-->|"Replay query (seq > since)"| DB
     HUB <-.->|When REDIS_URL is set| REDIS
 ```
 
