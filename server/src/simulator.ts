@@ -34,8 +34,9 @@ export class MatchSimulator {
   private readonly db: Database;
   private readonly hub: MatchHub;
   private demoTimer: NodeJS.Timeout | null = null;
-  private resetTimer: NodeJS.Timeout | null = null;
+  private resetTimers = new Map<string, NodeJS.Timeout>();
   private readonly inProgressMatches = new Set<string>();
+  private tickCount = 0;
 
   constructor(db: Database, hub: MatchHub) {
     this.db = db;
@@ -48,34 +49,43 @@ export class MatchSimulator {
 
     const interval = Math.max(500, Math.min(3000, config.demoBallIntervalMs));
     this.demoTimer = setInterval(() => {
-      try {
-        const demo = this.db.getMatch('demo');
-        if (!demo || demo.paused) return;
-        const cycleBalls = this.db.getCycleBalls('demo', demo.currentCycle);
-        const scorecard = computeScorecard(demo, cycleBalls);
-        if (scorecard.status === 'completed') {
-          this.scheduleDemoReset();
-          return;
+      this.tickCount += 1;
+      const liveMatches = this.db
+        .listMatches()
+        .filter((m) => m.isDemo && !m.paused);
+
+      for (const match of liveMatches) {
+        try {
+          const cycleBalls = this.db.getCycleBalls(match.id, match.currentCycle);
+          const scorecard = computeScorecard(match, cycleBalls);
+          if (scorecard.status === 'completed') {
+            this.scheduleDemoReset(match.id);
+            continue;
+          }
+          // Always bowl demo every tick; stagger extra live matches slightly for natural rhythm
+          if (match.id === 'demo' || this.tickCount % 1 === 0) {
+            this.bowlNextBall(match.id);
+          }
+        } catch (err) {
+          console.error(`[simulator] tick error for ${match.id}:`, err);
         }
-        this.bowlNextBall('demo');
-      } catch (err) {
-        console.error('[simulator] tick error:', err);
       }
     }, interval);
     this.demoTimer.unref?.();
   }
 
-  private scheduleDemoReset(): void {
-    if (this.resetTimer) return;
-    this.resetTimer = setTimeout(() => {
-      this.resetTimer = null;
+  private scheduleDemoReset(matchId: string): void {
+    if (this.resetTimers.has(matchId)) return;
+    const timer = setTimeout(() => {
+      this.resetTimers.delete(matchId);
       try {
-        this.resetCycle('demo');
+        this.resetCycle(matchId);
       } catch (err) {
-        console.error('[simulator] reset error:', err);
+        console.error(`[simulator] reset error for ${matchId}:`, err);
       }
     }, config.demoRestartDelayMs);
-    this.resetTimer.unref?.();
+    timer.unref?.();
+    this.resetTimers.set(matchId, timer);
   }
 
   stop(): void {
@@ -83,10 +93,10 @@ export class MatchSimulator {
       clearInterval(this.demoTimer);
       this.demoTimer = null;
     }
-    if (this.resetTimer) {
-      clearTimeout(this.resetTimer);
-      this.resetTimer = null;
+    for (const timer of this.resetTimers.values()) {
+      clearTimeout(timer);
     }
+    this.resetTimers.clear();
   }
 
   resetCycle(matchId: string): Scorecard {
@@ -281,7 +291,7 @@ export class MatchSimulator {
       }
 
       if (freshMatch.isDemo && scorecard.status === 'completed') {
-        this.scheduleDemoReset();
+        this.scheduleDemoReset(freshMatch.id);
       }
 
       return { ball, scorecard };

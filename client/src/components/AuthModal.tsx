@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '../api';
+import { AppLogo } from './AppLogo';
 
 interface Props {
   onClose: () => void;
@@ -46,9 +47,12 @@ export function AuthModal({ onClose, onLogin, onSignup }: Props) {
     >
       <div className="modal-card">
         <div className="modal-head">
-          <h2 id="auth-modal-title">
-            {mode === 'login' ? 'Sign in to Krikbuzz Live' : 'Create your fan account'}
-          </h2>
+          <div className="modal-brand-head">
+            <AppLogo showWordmark={false} size={28} />
+            <h2 id="auth-modal-title">
+              {mode === 'login' ? 'Sign in to Krikbuzz Live' : 'Create your fan account'}
+            </h2>
+          </div>
           <button
             type="button"
             className="icon-btn"

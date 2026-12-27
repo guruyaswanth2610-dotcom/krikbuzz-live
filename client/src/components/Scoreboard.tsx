@@ -9,6 +9,13 @@ import type { BallRecord, MatchInfo, Scorecard } from '../types';
 import type { ConnectionState } from '../useMatchSocket';
 import { TeamFlag } from './TeamFlag';
 
+export interface EventOverlay {
+  key: number;
+  kind: 'wicket' | 'four' | 'six';
+  title: string;
+  subtitle: string;
+}
+
 interface Props {
   match: MatchInfo;
   scorecard: Scorecard;
@@ -18,6 +25,8 @@ interface Props {
   replayedCount: number;
   notificationsEnabled: boolean;
   onToggleNotifications: () => void;
+  eventOverlay: EventOverlay | null;
+  onDismissOverlay: () => void;
 }
 
 export function outcomeClass(outcome: string): string {
@@ -65,6 +74,8 @@ export function Scoreboard({
   replayedCount,
   notificationsEnabled,
   onToggleNotifications,
+  eventOverlay,
+  onDismissOverlay,
 }: Props) {
   const inn1 = scorecard.innings.find((i) => i.innings === 1);
   const activeInn =
@@ -90,7 +101,22 @@ export function Scoreboard({
       : 0;
 
   return (
-    <section className="crex-hero" aria-label="Live match scoreboard">
+    <section className={`crex-hero ${eventOverlay ? 'has-overlay' : ''}`} aria-label="Live match scoreboard">
+      {eventOverlay && (
+        <div
+          key={eventOverlay.key}
+          className={`event-overlay-layer overlay-${eventOverlay.kind}`}
+          role="alert"
+          aria-live="assertive"
+          onClick={onDismissOverlay}
+          title="Click to dismiss"
+        >
+          <div className="event-overlay-title">{eventOverlay.title}</div>
+          <div className="event-overlay-pill">{eventOverlay.subtitle}</div>
+        </div>
+      )}
+
+      <div className={`crex-hero-inner ${eventOverlay ? 'blurred' : ''}`}>
       {/* Status top bar */}
       <div className="sb-top-row">
         <div className="sb-meta">
@@ -388,6 +414,7 @@ export function Scoreboard({
           </p>
         </div>
       )}
+      </div>
     </section>
   );
 }

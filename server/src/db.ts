@@ -376,6 +376,108 @@ export class Database {
         .run(nowIso, 'demo');
     }
 
+    // Seed 3 additional concurrent LIVE matches (total 4 live matches!)
+    const extraLiveMatches: Array<{
+      id: string;
+      matchNumber: number;
+      title: string;
+      shortTitle: string;
+      teamA: string;
+      teamAShort: string;
+      teamB: string;
+      teamBShort: string;
+      venue: string;
+      category: 'icc' | 'league';
+      leagueCode: string | null;
+      format: 'T20' | 'T20I';
+      series: string;
+      teamAFlag: string | null;
+      teamBFlag: string | null;
+    }> = [
+      {
+        id: 'live-ind-aus',
+        matchNumber: 1,
+        title: 'India vs Australia',
+        shortTitle: 'IND vs AUS',
+        teamA: 'India',
+        teamAShort: 'IND',
+        teamB: 'Australia',
+        teamBShort: 'AUS',
+        venue: 'Narendra Modi Stadium, Ahmedabad',
+        category: 'icc',
+        leagueCode: null,
+        format: 'T20I',
+        series: 'ICC T20I Series • Match 1',
+        teamAFlag: 'IND',
+        teamBFlag: 'AUS',
+      },
+      {
+        id: 'live-mi-csk',
+        matchNumber: 2,
+        title: 'Mumbai Indians vs Chennai Super Kings',
+        shortTitle: 'MI vs CSK',
+        teamA: 'Mumbai Indians',
+        teamAShort: 'MI',
+        teamB: 'Chennai Super Kings',
+        teamBShort: 'CSK',
+        venue: 'Wankhede Stadium, Mumbai',
+        category: 'league',
+        leagueCode: 'IPL',
+        format: 'T20',
+        series: 'IPL 2026 • El Clasico',
+        teamAFlag: null,
+        teamBFlag: null,
+      },
+      {
+        id: 'live-wpl',
+        matchNumber: 3,
+        title: 'Royal Challengers Bengaluru W vs Mumbai Indians W',
+        shortTitle: 'RCBW vs MIW',
+        teamA: 'Royal Challengers Bengaluru W',
+        teamAShort: 'RCBW',
+        teamB: 'Mumbai Indians W',
+        teamBShort: 'MIW',
+        venue: 'M. Chinnaswamy Stadium, Bengaluru',
+        category: 'league',
+        leagueCode: 'WPL',
+        format: 'T20',
+        series: 'WPL 2026 • Live',
+        teamAFlag: null,
+        teamBFlag: null,
+      },
+    ];
+
+    const insertLive = this.db.prepare(
+      `INSERT OR IGNORE INTO matches (
+        id, title, short_title, team_a, team_a_short, team_b, team_b_short,
+        venue, max_overs, status, category, league_code, format, series,
+        team_a_flag, team_b_flag, current_cycle, paused, is_demo,
+        match_number, start_time, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?, ?, ?, ?, ?, ?, 1, 0, 1, ?, ?, ?)`,
+    );
+    for (const lm of extraLiveMatches) {
+      insertLive.run(
+        lm.id,
+        lm.title,
+        lm.shortTitle,
+        lm.teamA,
+        lm.teamAShort,
+        lm.teamB,
+        lm.teamBShort,
+        lm.venue,
+        config.demoOvers,
+        lm.category,
+        lm.leagueCode,
+        lm.format,
+        lm.series,
+        lm.teamAFlag,
+        lm.teamBFlag,
+        lm.matchNumber,
+        nowIso,
+        nowIso,
+      );
+    }
+
     // Seed tournament completed & upcoming matches (idempotent)
     const fixtures: Array<{
       id: string;
@@ -981,8 +1083,7 @@ export class Database {
     const rows = this.db
       .prepare(
         `SELECT * FROM matches
-         ORDER BY is_demo DESC,
-                  CASE status WHEN 'live' THEN 0 WHEN 'innings_break' THEN 0 WHEN 'upcoming' THEN 1 ELSE 2 END,
+         ORDER BY CASE WHEN id = 'demo' THEN 0 WHEN is_demo = 1 THEN 1 WHEN status = 'live' OR status = 'innings_break' THEN 2 WHEN status = 'upcoming' THEN 3 ELSE 4 END,
                   COALESCE(match_number, 999) ASC`,
       )
       .all() as Record<string, unknown>[];

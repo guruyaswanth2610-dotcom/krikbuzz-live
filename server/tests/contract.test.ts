@@ -398,6 +398,8 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
       format?: string;
     }>;
     assert.equal(list[0].id, 'demo');
+    const liveMatches = list.filter((m) => m.status === 'live' || m.status === 'innings_break');
+    assert.ok(liveMatches.length >= 4, `Expected at least 4 live matches, got ${liveMatches.length}`);
     assert.ok(list.some((m) => m.status === 'upcoming'));
     assert.ok(list.some((m) => m.status === 'completed'));
     const iccMatches = list.filter((m) => m.category === 'icc');

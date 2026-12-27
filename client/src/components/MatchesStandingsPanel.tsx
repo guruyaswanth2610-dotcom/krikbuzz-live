@@ -26,7 +26,7 @@ interface Props {
   icc: IccBundle;
   loading: boolean;
   onChangeIplYear: (year: number) => void;
-  onSelectLiveMatch: () => void;
+  onSelectLiveMatch: (matchId: string) => void;
 }
 
 type CategoryFilter = 'all' | 'ipl' | 'icc';
@@ -278,7 +278,7 @@ export function MatchesStandingsPanel({
                           <button
                             type="button"
                             className="primary-btn sm"
-                            onClick={onSelectLiveMatch}
+                            onClick={() => onSelectLiveMatch(m.id)}
                           >
                             Watch Live
                           </button>

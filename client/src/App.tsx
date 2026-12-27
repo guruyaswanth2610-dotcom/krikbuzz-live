@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { AdminDrawer } from './components/AdminDrawer';
+import { AppLogo } from './components/AppLogo';
 import { AskPanel } from './components/AskPanel';
 import { AuthModal } from './components/AuthModal';
 import { BallFeed } from './components/BallFeed';
@@ -21,7 +22,7 @@ import { LeaguesPanel } from './components/LeaguesPanel';
 import { MatchCarousel } from './components/MatchCarousel';
 import { MatchesStandingsPanel } from './components/MatchesStandingsPanel';
 import { PredictionsPanel } from './components/PredictionsPanel';
-import { Scoreboard } from './components/Scoreboard';
+import { Scoreboard, type EventOverlay } from './components/Scoreboard';
 import { ScorecardTab } from './components/ScorecardTab';
 import { TeamComparison } from './components/TeamComparison';
 import type {
@@ -41,7 +42,7 @@ import type {
 } from './types';
 import { useMatchSocket } from './useMatchSocket';
 
-const MATCH_ID = 'demo';
+const DEFAULT_MATCH_ID = 'demo';
 const TOKEN_KEY = 'krikbuzz_token';
 const SCORE_CACHE_KEY = 'krikbuzz_offline_snapshot';
 
@@ -51,6 +52,7 @@ type RightTab = 'predict' | 'chat' | 'ask';
 type MobileTab = 'feed' | 'scorecard' | 'compare' | 'predict' | 'chat' | 'ask';
 
 export function App() {
+  const [matchId, setMatchId] = useState<string>(DEFAULT_MATCH_ID);
   const [match, setMatch] = useState<MatchInfo | null>(null);
   const [scorecard, setScorecard] = useState<Scorecard | null>(null);
   const [balls, setBalls] = useState<BallRecord[]>([]);
@@ -105,10 +107,42 @@ export function App() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('feed');
 
   const [toast, setToast] = useState<{ text: string; kind: 'wicket' | 'info' } | null>(null);
+  const [eventOverlay, setEventOverlay] = useState<EventOverlay | null>(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const notificationsRef = useRef(false);
   const lastSeqRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
+  const overlayTimerRef = useRef<number | null>(null);
+
+  const triggerEventOverlay = useCallback((ball: BallRecord) => {
+    let next: EventOverlay | null = null;
+    if (ball.isWicket) {
+      next = {
+        key: ball.seq,
+        kind: 'wicket',
+        title: 'WICKET!',
+        subtitle: `${ball.wicketPlayer || ball.batter} out • ${ball.wicketType || 'wicket'}`,
+      };
+    } else if (ball.runsBat === 6) {
+      next = {
+        key: ball.seq,
+        kind: 'six',
+        title: 'SIX!',
+        subtitle: `${ball.batter} • massive maximum off ${ball.bowler}`,
+      };
+    } else if (ball.runsBat === 4) {
+      next = {
+        key: ball.seq,
+        kind: 'four',
+        title: 'FOUR!',
+        subtitle: `${ball.batter} • boundary off ${ball.bowler}`,
+      };
+    }
+    if (!next) return;
+    setEventOverlay(next);
+    if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
+    overlayTimerRef.current = window.setTimeout(() => setEventOverlay(null), 1900);
+  }, []);
 
   const showToast = useCallback((text: string, kind: 'wicket' | 'info' = 'info') => {
     setToast({ text, kind });
@@ -139,12 +173,12 @@ export function App() {
       return;
     }
     try {
-      const res = await api.getPredictions(MATCH_ID, token);
+      const res = await api.getPredictions(matchId, token);
       setPredictions(res.predictions);
     } catch {
       // ignore transient error
     }
-  }, [token]);
+  }, [token, matchId]);
 
   useEffect(() => {
     void refreshPredictions();
@@ -191,12 +225,14 @@ export function App() {
   const loadInitial = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    setReadyForWs(false);
+    setEventOverlay(null);
     try {
       const [matchRes, ballsRes, lbRes, chatRes] = await Promise.all([
-        api.getMatch(MATCH_ID),
-        api.getBallsSince(MATCH_ID, 0),
-        api.getLeaderboard(MATCH_ID),
-        api.getChat(MATCH_ID),
+        api.getMatch(matchId),
+        api.getBallsSince(matchId, 0),
+        api.getLeaderboard(matchId),
+        api.getChat(matchId),
       ]);
       setMatch(matchRes.match);
       setScorecard(matchRes.scorecard);
@@ -246,6 +282,11 @@ export function App() {
     } finally {
       setLoading(false);
     }
+  }, [matchId]);
+
+  const handleSelectLiveMatch = useCallback((nextId: string) => {
+    setPage('live');
+    setMatchId((prev) => (prev === nextId ? prev : nextId));
   }, []);
 
   useEffect(() => {
@@ -310,7 +351,7 @@ export function App() {
 
   // Realtime WebSocket hook with ordered replay-before-live
   const { status: wsStatus, replayedCount } = useMatchSocket(
-    MATCH_ID,
+    matchId,
     lastSeqRef,
     readyForWs,
     {
@@ -329,12 +370,17 @@ export function App() {
               : [...prev, { ...ball, replayed }];
           return merged.slice(-120);
         });
-        if (!replayed && ball.isWicket) {
-          showToast(
-            `WICKET! ${ball.wicketPlayer || ball.batter} out (${ball.overBall})`,
-            'wicket',
-          );
-          sendWicketNotification(ball, nextScorecard);
+        if (!replayed) {
+          if (ball.isWicket || ball.runsBat === 4 || ball.runsBat === 6) {
+            triggerEventOverlay(ball);
+          }
+          if (ball.isWicket) {
+            showToast(
+              `WICKET! ${ball.wicketPlayer || ball.batter} out (${ball.overBall})`,
+              'wicket',
+            );
+            sendWicketNotification(ball, nextScorecard);
+          }
         }
       },
       onCommentary: (seq, commentary, source) => {
@@ -411,7 +457,7 @@ export function App() {
 
   const handlePredict = async (innings: 1 | 2, over: number, bucket: Bucket) => {
     if (!token) return;
-    const res = await api.placePrediction(MATCH_ID, token, {
+    const res = await api.placePrediction(matchId, token, {
       innings,
       over,
       bucket,
@@ -421,7 +467,7 @@ export function App() {
 
   const handleChatSend = async (text: string) => {
     if (!token) return;
-    await api.postChat(MATCH_ID, token, text);
+    await api.postChat(matchId, token, text);
   };
 
   const handleAsk = async (question: string) => {
@@ -432,7 +478,7 @@ export function App() {
     };
     setAskMessages((prev) => [...prev, userMsg]);
     try {
-      const res = await api.ask(MATCH_ID, question, token);
+      const res = await api.ask(matchId, question, token);
       setAskMessages((prev) => [
         ...prev,
         {
@@ -463,7 +509,7 @@ export function App() {
     action?: 'step' | 'pause' | 'resume' | 'reset';
   }) => {
     if (!token) return;
-    const res = await api.simulate(MATCH_ID, token, body);
+    const res = await api.simulate(matchId, token, body);
     if (body.action === 'pause' || body.action === 'resume') {
       setMatch((prev) => (prev ? { ...prev, paused: Boolean(res.paused) } : prev));
     }
@@ -476,10 +522,7 @@ export function App() {
       <header className="topbar">
         <div className="topbar-left">
           <div className="brand" onClick={() => setPage('live')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setPage('live'); }}>
-            <span className="brand-dot" aria-hidden="true" />
-            <span className="brand-name">
-              Krikbuzz <span className="brand-accent">Live</span>
-            </span>
+            <AppLogo size={30} />
           </div>
 
           <nav className="top-nav" aria-label="Primary navigation">
@@ -569,9 +612,10 @@ export function App() {
         {tournamentMatches.length > 0 && page !== 'leagues' && (
           <MatchCarousel
             matches={tournamentMatches}
+            selectedMatchId={matchId}
             liveScorecard={scorecard}
             activePage={page === 'matches' ? 'matches' : 'live'}
-            onOpenLive={() => setPage('live')}
+            onSelectLiveMatch={handleSelectLiveMatch}
             onOpenMatches={() => setPage('matches')}
           />
         )}
@@ -581,13 +625,13 @@ export function App() {
         ) : page === 'matches' ? (
           <MatchesStandingsPanel
             matches={tournamentMatches.map((m) =>
-              m.id === MATCH_ID && scorecard ? { ...m, scorecard } : m,
+              m.id === matchId && scorecard ? { ...m, scorecard } : m,
             )}
             ipl={iplTable}
             icc={iccTable}
             loading={standingsLoading && tournamentMatches.length === 0}
             onChangeIplYear={handleChangeIplYear}
-            onSelectLiveMatch={() => setPage('live')}
+            onSelectLiveMatch={handleSelectLiveMatch}
           />
         ) : loading ? (
           <div className="loading-state" role="status">
@@ -617,6 +661,8 @@ export function App() {
               replayedCount={replayedCount}
               notificationsEnabled={notificationsEnabled}
               onToggleNotifications={() => void handleToggleNotifications()}
+              eventOverlay={eventOverlay}
+              onDismissOverlay={() => setEventOverlay(null)}
             />
 
             {/* Mobile unified tab bar */}

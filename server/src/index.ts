@@ -25,19 +25,20 @@ server.listen(config.port, () => {
      Admin:     ${config.adminEmail}
   `);
 
-  // Kick off the always-live demo match simulator
+  // Kick off all always-live matches (4 concurrent simulated matches!)
   if (config.demoEnabled) {
-    const existingSeq = db.getLastSeq('demo');
-    if (existingSeq === 0) {
-      // Seed 1 opening ball immediately so the board feels alive on first load
-      simulator.bowlNextBall('demo', '4');
+    const liveMatches = db.listMatches().filter((m) => m.isDemo);
+    for (const lm of liveMatches) {
+      if (db.getLastSeq(lm.id) === 0) {
+        simulator.bowlNextBall(lm.id, lm.id === 'live-ind-aus' ? '6' : '4');
+      }
     }
     simulator.startDemoLoop();
     console.log(
-      `[simulator] demo match live — 1 ball every ${Math.min(
+      `[simulator] ${liveMatches.length} live matches active — 1 ball every ${Math.min(
         3000,
         Math.max(500, config.demoBallIntervalMs),
-      )}ms (${config.demoOvers} overs/innings, loops forever)`,
+      )}ms (${config.demoOvers} overs/innings, looping forever)`,
     );
   }
 });

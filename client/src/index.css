@@ -3481,3 +3481,127 @@ body {
   color: #9aa0a6;
   flex-shrink: 0;
 }
+
+/* ============================================================================
+   App Logo + Dramatic WICKET! / FOUR! / SIX! Broadcast Event Overlay
+   ============================================================================ */
+.app-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-logo-svg {
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 10px rgba(16, 185, 129, 0.3));
+}
+
+.modal-brand-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.crex-hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.crex-hero-inner {
+  transition: filter 0.25s ease, opacity 0.25s ease;
+}
+
+.crex-hero-inner.blurred {
+  filter: blur(7px) brightness(0.55);
+  user-select: none;
+}
+
+.event-overlay-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 16px;
+  text-align: center;
+  animation: overlayFadeIn 0.2s ease-out;
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.event-overlay-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.8rem, 10vw, 4.6rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  animation: overlayPulse 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes overlayPulse {
+  0% { transform: scale(0.76); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.event-overlay-pill {
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  max-width: 92%;
+}
+
+.overlay-wicket {
+  background: radial-gradient(circle at center, rgba(239, 68, 68, 0.28), rgba(7, 11, 18, 0.45) 70%);
+}
+
+.overlay-wicket .event-overlay-title {
+  color: #ff453a;
+  text-shadow:
+    0 0 28px rgba(255, 69, 58, 0.85),
+    0 0 56px rgba(239, 68, 68, 0.55),
+    0 4px 16px rgba(0, 0, 0, 0.6);
+}
+
+.overlay-four {
+  background: radial-gradient(circle at center, rgba(245, 158, 11, 0.26), rgba(7, 11, 18, 0.42) 70%);
+}
+
+.overlay-four .event-overlay-title {
+  color: #fbbf24;
+  text-shadow:
+    0 0 28px rgba(251, 191, 36, 0.85),
+    0 0 56px rgba(245, 158, 11, 0.5),
+    0 4px 16px rgba(0, 0, 0, 0.6);
+}
+
+.overlay-six {
+  background: radial-gradient(circle at center, rgba(168, 85, 247, 0.3), rgba(7, 11, 18, 0.45) 70%);
+}
+
+.overlay-six .event-overlay-title {
+  color: #d8b4fe;
+  text-shadow:
+    0 0 30px rgba(192, 132, 252, 0.9),
+    0 0 60px rgba(168, 85, 247, 0.55),
+    0 4px 16px rgba(0, 0, 0, 0.6);
+}

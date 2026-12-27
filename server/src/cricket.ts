@@ -50,6 +50,107 @@ export const TEAM_LINEUPS = {
   },
 };
 
+const MATCH_LINEUPS: Record<
+  string,
+  {
+    aBat: string[];
+    aBowl: string[];
+    bBat: string[];
+    bBowl: string[];
+  }
+> = {
+  'live-ind-aus': {
+    aBat: [
+      'Y. Jaiswal',
+      'R. Sharma',
+      'V. Kohli',
+      'S. Yadav',
+      'R. Pant',
+      'H. Pandya',
+      'R. Jadeja',
+      'A. Patel',
+      'J. Bumrah',
+      'A. Singh',
+      'K. Yadav',
+    ],
+    aBowl: ['J. Bumrah', 'A. Singh', 'H. Pandya', 'K. Yadav', 'A. Patel'],
+    bBat: [
+      'T. Head',
+      'M. Marsh',
+      'S. Smith',
+      'G. Maxwell',
+      'M. Stoinis',
+      'T. David',
+      'M. Wade',
+      'P. Cummins',
+      'M. Starc',
+      'A. Zampa',
+      'J. Hazlewood',
+    ],
+    bBowl: ['M. Starc', 'P. Cummins', 'J. Hazlewood', 'G. Maxwell', 'A. Zampa'],
+  },
+  'live-mi-csk': {
+    aBat: [
+      'R. Sharma',
+      'I. Kishan',
+      'S. Yadav',
+      'T. Varma',
+      'H. Pandya',
+      'N. Dhir',
+      'T. David',
+      'M. Santner',
+      'J. Bumrah',
+      'T. Boult',
+      'D. Chahar',
+    ],
+    aBowl: ['J. Bumrah', 'T. Boult', 'H. Pandya', 'D. Chahar', 'M. Santner'],
+    bBat: [
+      'R. Gaikwad',
+      'D. Conway',
+      'R. Ravindra',
+      'S. Dube',
+      'R. Jadeja',
+      'MS Dhoni',
+      'S. Curran',
+      'R. Ashwin',
+      'M. Pathirana',
+      'K. Ahmed',
+      'N. Ahmad',
+    ],
+    bBowl: ['M. Pathirana', 'K. Ahmed', 'R. Jadeja', 'R. Ashwin', 'S. Curran'],
+  },
+  'live-wpl': {
+    aBat: [
+      'S. Mandhana',
+      'D. Wyatt',
+      'E. Perry',
+      'R. Ghosh',
+      'K. Ahuja',
+      'G. Wareham',
+      'S. Patil',
+      'R. Singh',
+      'K. Garth',
+      'E. Bisht',
+      'P. Vastrakar',
+    ],
+    aBowl: ['R. Singh', 'E. Perry', 'G. Wareham', 'S. Patil', 'K. Garth'],
+    bBat: [
+      'H. Matthews',
+      'Y. Bhatia',
+      'N. Sciver-Brunt',
+      'H. Kaur',
+      'A. Kerr',
+      'S. Sajana',
+      'A. Kaur',
+      'P. Vastrakar',
+      'S. Ismail',
+      'S. Ishaque',
+      'J. Kalita',
+    ],
+    bBowl: ['S. Ismail', 'N. Sciver-Brunt', 'A. Kerr', 'H. Matthews', 'S. Ishaque'],
+  },
+};
+
 export const VALID_BUCKETS: Bucket[] = ['0-5', '6-10', '11+'];
 
 export function isValidBucket(val: unknown): val is Bucket {
@@ -96,14 +197,20 @@ export function getInningsTeams(
   battingLineup: string[];
   bowlingLineup: string[];
 } {
+  const custom = MATCH_LINEUPS[match.id];
+  const aBat = custom ? custom.aBat : TEAM_LINEUPS.teamA.batters;
+  const aBowl = custom ? custom.aBowl : TEAM_LINEUPS.teamA.bowlers;
+  const bBat = custom ? custom.bBat : TEAM_LINEUPS.teamB.batters;
+  const bBowl = custom ? custom.bBowl : TEAM_LINEUPS.teamB.bowlers;
+
   if (innings === 1) {
     return {
       battingTeam: match.teamA,
       battingTeamShort: match.teamAShort,
       bowlingTeam: match.teamB,
       bowlingTeamShort: match.teamBShort,
-      battingLineup: TEAM_LINEUPS.teamA.batters,
-      bowlingLineup: TEAM_LINEUPS.teamB.bowlers,
+      battingLineup: aBat,
+      bowlingLineup: bBowl,
     };
   }
   return {
@@ -111,8 +218,8 @@ export function getInningsTeams(
     battingTeamShort: match.teamBShort,
     bowlingTeam: match.teamA,
     bowlingTeamShort: match.teamAShort,
-    battingLineup: TEAM_LINEUPS.teamB.batters,
-    bowlingLineup: TEAM_LINEUPS.teamA.bowlers,
+    battingLineup: bBat,
+    bowlingLineup: aBowl,
   };
 }
 

@@ -4,9 +4,10 @@ import { TeamFlag } from './TeamFlag';
 
 interface Props {
   matches: MatchInfo[];
+  selectedMatchId: string;
   liveScorecard: Scorecard | null;
-  activePage: 'live' | 'matches';
-  onOpenLive: () => void;
+  activePage: 'live' | 'matches' | 'leagues';
+  onSelectLiveMatch: (matchId: string) => void;
   onOpenMatches: () => void;
 }
 
@@ -19,9 +20,10 @@ function shortTime(iso?: string | null): string {
 
 export function MatchCarousel({
   matches,
+  selectedMatchId,
   liveScorecard,
   activePage,
-  onOpenLive,
+  onSelectLiveMatch,
   onOpenMatches,
 }: Props) {
   if (matches.length === 0) return null;
@@ -44,19 +46,23 @@ export function MatchCarousel({
   return (
     <div className="match-carousel" role="region" aria-label="Match ticker">
       <div className="carousel-track">
-        {ordered.slice(0, 10).map((m) => {
+        {ordered.slice(0, 12).map((m) => {
           const isLive =
-            m.id === 'demo' || m.status === 'live' || m.status === 'innings_break';
+            m.isDemo || m.status === 'live' || m.status === 'innings_break';
           const isCompleted = m.status === 'completed' && !isLive;
-          const sc = isLive ? liveScorecard || m.scorecard : null;
-          const active = isLive && activePage === 'live';
+          const sc = isLive
+            ? m.id === selectedMatchId && liveScorecard
+              ? liveScorecard
+              : m.scorecard
+            : null;
+          const active = isLive && m.id === selectedMatchId && activePage === 'live';
 
           return (
             <button
               key={m.id}
               type="button"
               className={`strip-card ${isLive ? 'strip-live' : ''} ${active ? 'strip-active' : ''}`}
-              onClick={isLive ? onOpenLive : onOpenMatches}
+              onClick={() => (isLive ? onSelectLiveMatch(m.id) : onOpenMatches())}
             >
               <div className="strip-head">
                 <span className="strip-series">
