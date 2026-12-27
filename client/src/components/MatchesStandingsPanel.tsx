@@ -1,9 +1,20 @@
 import { Calendar, CheckCircle2, Flame, Globe2, MapPin, Radio, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import type { MatchInfo, StandingRow, TeamRankingRow } from '../types';
+import { SeasonDropdown } from './SeasonDropdown';
 import { TeamFlag } from './TeamFlag';
+import { TeamLogo } from './TeamLogo';
 
-interface StandingsBundle {
+interface IplBundle {
+  tournament: string;
+  year: number;
+  availableYears: number[];
+  champion: string | null;
+  standings: StandingRow[];
+  rankings: TeamRankingRow[];
+}
+
+interface IccBundle {
   tournament: string;
   standings: StandingRow[];
   rankings: TeamRankingRow[];
@@ -11,13 +22,14 @@ interface StandingsBundle {
 
 interface Props {
   matches: MatchInfo[];
-  kpl: StandingsBundle;
-  icc: StandingsBundle;
+  ipl: IplBundle;
+  icc: IccBundle;
   loading: boolean;
+  onChangeIplYear: (year: number) => void;
   onSelectLiveMatch: () => void;
 }
 
-type CategoryFilter = 'all' | 'kpl' | 'icc';
+type CategoryFilter = 'all' | 'ipl' | 'icc';
 type MatchFilter = 'all' | 'live' | 'upcoming' | 'completed';
 
 function formatMatchTime(iso?: string | null): string {
@@ -35,39 +47,42 @@ function formatMatchTime(iso?: string | null): string {
 
 export function MatchesStandingsPanel({
   matches,
-  kpl,
+  ipl,
   icc,
   loading,
+  onChangeIplYear,
   onSelectLiveMatch,
 }: Props) {
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [filter, setFilter] = useState<MatchFilter>('all');
-  const [tableTab, setTableTab] = useState<'kpl' | 'icc'>('icc');
+  const [tableTab, setTableTab] = useState<'ipl' | 'icc'>('ipl');
 
   const handleCategoryChange = (next: CategoryFilter) => {
     setCategory(next);
-    if (next === 'kpl' || next === 'icc') {
+    if (next === 'ipl' || next === 'icc') {
       setTableTab(next);
     }
   };
 
   const filteredMatches = matches.filter((m) => {
-    const cat = m.category ?? 'kpl';
-    if (category !== 'all' && cat !== category) return false;
+    const isIpl = m.leagueCode === 'IPL';
+    const isIcc = m.category === 'icc';
+    if (category === 'ipl' && !isIpl) return false;
+    if (category === 'icc' && !isIcc) return false;
     if (filter === 'all') return true;
     if (filter === 'live') return m.status === 'live' || m.status === 'innings_break';
     return m.status === filter;
   });
 
-  const activeTable = tableTab === 'icc' ? icc : kpl;
+  const activeTable = tableTab === 'icc' ? icc : ipl;
   const iccCount = matches.filter((m) => m.category === 'icc').length;
-  const kplCount = matches.filter((m) => (m.category ?? 'kpl') === 'kpl').length;
+  const iplCount = matches.filter((m) => m.leagueCode === 'IPL').length;
 
   if (loading) {
     return (
       <div className="loading-state" role="status">
         <div className="spinner" />
-        <p>Loading ICC & KPL fixtures, standings & rankings…</p>
+        <p>Loading IPL, ICC fixtures, standings & rankings…</p>
       </div>
     );
   }
@@ -79,11 +94,11 @@ export function MatchesStandingsPanel({
         <div className="banner-flex">
           <div>
             <span className="summary-badge">
-              <Globe2 size={13} /> ICC International & KPL 2026
+              <Trophy size={13} /> IPL & ICC International
             </span>
             <h2>Matches, Points Table & Team Rankings</h2>
             <p className="muted-sm">
-              Track live league cricket and ICC international fixtures (T20I, ODI & Test) with live standings and country rankings.
+              Track live cricket, ICC international fixtures (with country flags), and the full 10-team IPL points table across seasons 2023–2027.
             </p>
           </div>
 
@@ -100,20 +115,20 @@ export function MatchesStandingsPanel({
             <button
               type="button"
               role="tab"
+              aria-selected={category === 'ipl'}
+              className={category === 'ipl' ? 'active' : ''}
+              onClick={() => handleCategoryChange('ipl')}
+            >
+              <Trophy size={13} /> IPL ({iplCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={category === 'icc'}
               className={category === 'icc' ? 'active' : ''}
               onClick={() => handleCategoryChange('icc')}
             >
               <Globe2 size={13} /> ICC ({iccCount})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={category === 'kpl'}
-              className={category === 'kpl' ? 'active' : ''}
-              onClick={() => handleCategoryChange('kpl')}
-            >
-              <Trophy size={13} /> KPL ({kplCount})
             </button>
           </div>
         </div>
@@ -127,8 +142,8 @@ export function MatchesStandingsPanel({
               <h3>
                 {category === 'icc'
                   ? 'ICC International Matches'
-                  : category === 'kpl'
-                    ? 'KPL League Matches'
+                  : category === 'ipl'
+                    ? 'IPL Matches'
                     : 'All Matches'}
               </h3>
               <div className="filter-pills" role="tablist" aria-label="Filter matches by status">
@@ -187,9 +202,7 @@ export function MatchesStandingsPanel({
                             {m.format || 'T20'}
                           </span>
                           <span className="fixture-num">
-                            {isIcc
-                              ? m.series || 'ICC International'
-                              : `KPL Match ${m.matchNumber ?? '•'}`}
+                            {m.series || m.leagueCode || (isIcc ? 'ICC' : 'T20')}
                           </span>
                         </div>
                         {isLive ? (
@@ -297,8 +310,28 @@ export function MatchesStandingsPanel({
           <section className="panel" aria-label="Tournament points table">
             <div className="panel-body">
               <div className="fixtures-header">
-                <h3>Points Table</h3>
+                <div className="pts-head-left">
+                  <h3>Points Table</h3>
+                  {tableTab === 'ipl' && (
+                    <SeasonDropdown
+                      label="Season"
+                      years={ipl.availableYears}
+                      value={ipl.year}
+                      onChange={onChangeIplYear}
+                    />
+                  )}
+                </div>
+
                 <div className="filter-pills" role="tablist" aria-label="Switch standings table">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tableTab === 'ipl'}
+                    className={`filter-pill ${tableTab === 'ipl' ? 'active' : ''}`}
+                    onClick={() => setTableTab('ipl')}
+                  >
+                    <Trophy size={11} /> IPL
+                  </button>
                   <button
                     type="button"
                     role="tab"
@@ -308,19 +341,28 @@ export function MatchesStandingsPanel({
                   >
                     <Globe2 size={11} /> ICC
                   </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tableTab === 'kpl'}
-                    className={`filter-pill ${tableTab === 'kpl' ? 'active' : ''}`}
-                    onClick={() => setTableTab('kpl')}
-                  >
-                    <Trophy size={11} /> KPL
-                  </button>
                 </div>
               </div>
 
-              <p className="muted-sm">{activeTable.tournament} • Top 4 highlighted</p>
+              <p className="muted-sm">
+                {activeTable.tournament}
+                {tableTab === 'ipl' ? ' • All 10 teams • Top 4 qualify' : ' • Top 4 highlighted'}
+              </p>
+
+              {tableTab === 'ipl' && ipl.champion && (
+                <div className="champion-banner" role="status">
+                  <Trophy size={15} />
+                  <span>
+                    <strong>IPL {ipl.year} Champion:</strong> {ipl.champion}
+                  </span>
+                </div>
+              )}
+
+              {tableTab === 'ipl' && ipl.year === 2027 && (
+                <div className="muted-box">
+                  Season 2027 hasn&apos;t started yet — all 10 IPL teams are ready at 0 points.
+                </div>
+              )}
 
               <div className="table-scroll">
                 <table className="stats-table standings-table">
@@ -342,18 +384,29 @@ export function MatchesStandingsPanel({
                         key={row.short}
                         className={`${row.qualified ? 'row-qual' : ''} ${
                           row.rank === 4 ? 'playoff-cutoff' : ''
-                        }`}
+                        } ${row.champion ? 'row-champion' : ''}`}
                       >
                         <td className="num strong">{row.rank}</td>
                         <td>
                           <div className="standing-team">
-                            <TeamFlag
-                              code={row.flag}
-                              fallbackShort={row.short}
-                              size="sm"
-                              label={row.team}
-                            />
-                            <span className="tbl-name">{row.team}</span>
+                            {tableTab === 'icc' ? (
+                              <TeamFlag
+                                code={row.flag}
+                                fallbackShort={row.short}
+                                size="sm"
+                                label={row.team}
+                              />
+                            ) : (
+                              <TeamLogo short={row.short} name={row.team} size="sm" />
+                            )}
+                            <span className="tbl-name">
+                              {row.team}
+                              {row.champion && (
+                                <span className="champ-tag" title="Season Champion">
+                                  🏆
+                                </span>
+                              )}
+                            </span>
                           </div>
                         </td>
                         <td className="num">{row.played}</td>
@@ -405,18 +458,18 @@ export function MatchesStandingsPanel({
               <div className="section-title-row">
                 <Flame size={16} className="gold-icon" />
                 <h3>
-                  {tableTab === 'icc' ? 'ICC Team Rankings' : 'KPL Power Rankings'}
+                  {tableTab === 'icc' ? 'ICC Team Rankings' : `IPL ${ipl.year} Power Rankings`}
                 </h3>
               </div>
               <ol className="ranking-list">
                 {activeTable.rankings.map((t) => (
                   <li key={t.short} className="ranking-row">
                     <span className={`lb-rank rank-${t.rank}`}>#{t.rank}</span>
-                    <TeamFlag
-                      code={t.flag}
-                      fallbackShort={t.short}
-                      label={t.team}
-                    />
+                    {tableTab === 'icc' ? (
+                      <TeamFlag code={t.flag} fallbackShort={t.short} label={t.team} />
+                    ) : (
+                      <TeamLogo short={t.short} name={t.team} />
+                    )}
                     <div className="ranking-info">
                       <div className="ranking-top">
                         <span className="lb-name">{t.team}</span>

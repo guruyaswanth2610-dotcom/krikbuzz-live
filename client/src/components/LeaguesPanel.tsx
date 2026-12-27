@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { LeagueInfo, MatchInfo, StandingRow } from '../types';
 import { LeagueLogo } from './LeagueLogo';
+import { SeasonDropdown } from './SeasonDropdown';
 import { TeamLogo } from './TeamLogo';
 
 type GenderFilter = 'all' | 'men' | 'women';
@@ -22,7 +23,7 @@ function formatMatchTime(iso?: string | null): string {
 
 export function LeaguesPanel() {
   const [leagues, setLeagues] = useState<LeagueInfo[]>([]);
-  const [years, setYears] = useState<number[]>([2026, 2025, 2024]);
+  const [years, setYears] = useState<number[]>([2027, 2026, 2025, 2024, 2023]);
   const [gender, setGender] = useState<GenderFilter>('all');
   const [selectedCode, setSelectedCode] = useState<string>('IPL');
   const [selectedYear, setSelectedYear] = useState<number>(2026);
@@ -40,7 +41,8 @@ export function LeaguesPanel() {
       .then((res) => {
         setLeagues(res.leagues);
         setYears(res.years);
-        if (res.years.length > 0) setSelectedYear(res.years[0]);
+        if (res.years.includes(2026)) setSelectedYear(2026);
+        else if (res.years.length > 0) setSelectedYear(res.years[0]);
       })
       .finally(() => setLoadingCatalog(false));
   }, []);
@@ -177,21 +179,19 @@ export function LeaguesPanel() {
                 </div>
               </div>
 
-              <div className="year-pills" role="tablist" aria-label="Select season year">
-                {years.map((yr) => (
-                  <button
-                    key={yr}
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedYear === yr}
-                    className={`year-pill ${selectedYear === yr ? 'active' : ''}`}
-                    onClick={() => setSelectedYear(yr)}
-                  >
-                    {yr}
-                  </button>
-                ))}
-              </div>
+              <SeasonDropdown
+                label="Season"
+                years={years}
+                value={selectedYear}
+                onChange={setSelectedYear}
+              />
             </div>
+
+            {selectedYear === 2027 && (
+              <div className="muted-box">
+                Season 2027 hasn&apos;t started yet — all teams are listed at 0 points.
+              </div>
+            )}
 
             {champion && (
               <div className="champion-banner" role="status">

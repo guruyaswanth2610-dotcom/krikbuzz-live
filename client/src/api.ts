@@ -94,14 +94,19 @@ export const api = {
       matches: MatchInfo[];
     }>(`/api/leagues/${encodeURIComponent(code)}/standings?year=${year}`);
   },
-  getStandings() {
+  getStandings(year = 2026) {
     return request<{
       tournament: string;
       season: string;
+      year: number;
+      availableYears: number[];
       standings: StandingRow[];
       rankings: TeamRankingRow[];
-      kpl: {
+      ipl: {
         tournament: string;
+        year: number;
+        availableYears: number[];
+        champion: string | null;
         standings: StandingRow[];
         rankings: TeamRankingRow[];
       };
@@ -110,7 +115,7 @@ export const api = {
         standings: StandingRow[];
         rankings: TeamRankingRow[];
       };
-    }>('/api/standings');
+    }>(`/api/standings?year=${year}`);
   },
   getMatch(matchId: string) {
     return request<{ match: MatchInfo; scorecard: Scorecard; lastSeq: number }>(

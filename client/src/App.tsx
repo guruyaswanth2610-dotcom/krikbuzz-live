@@ -62,12 +62,19 @@ export function App() {
 
   const [page, setPage] = useState<AppPage>('live');
   const [tournamentMatches, setTournamentMatches] = useState<MatchInfo[]>([]);
-  const [kplTable, setKplTable] = useState<{
+  const [iplYear, setIplYear] = useState<number>(2026);
+  const [iplTable, setIplTable] = useState<{
     tournament: string;
+    year: number;
+    availableYears: number[];
+    champion: string | null;
     standings: StandingRow[];
     rankings: TeamRankingRow[];
   }>({
-    tournament: 'Krikbuzz Premier League 2026',
+    tournament: 'IPL 2026 Points Table',
+    year: 2026,
+    availableYears: [2027, 2026, 2025, 2024, 2023],
+    champion: null,
     standings: [],
     rankings: [],
   });
@@ -143,23 +150,32 @@ export function App() {
     void refreshPredictions();
   }, [refreshPredictions]);
 
-  // Load tournament matches, standings & team rankings
-  const loadTournament = useCallback(async () => {
+  // Load tournament matches, IPL year-wise standings & ICC rankings
+  const loadTournament = useCallback(async (yearOverride?: number) => {
     setStandingsLoading(true);
     try {
+      const targetYear = yearOverride ?? iplYear;
       const [matchesRes, standingsRes] = await Promise.all([
         api.getMatches(),
-        api.getStandings(),
+        api.getStandings(targetYear),
       ]);
       setTournamentMatches(matchesRes.matches);
-      setKplTable(standingsRes.kpl);
+      setIplTable(standingsRes.ipl);
       setIccTable(standingsRes.icc);
     } catch {
       // keep existing state on transient offline error
     } finally {
       setStandingsLoading(false);
     }
-  }, []);
+  }, [iplYear]);
+
+  const handleChangeIplYear = useCallback(
+    (year: number) => {
+      setIplYear(year);
+      void loadTournament(year);
+    },
+    [loadTournament],
+  );
 
   useEffect(() => {
     void loadTournament();
@@ -567,9 +583,10 @@ export function App() {
             matches={tournamentMatches.map((m) =>
               m.id === MATCH_ID && scorecard ? { ...m, scorecard } : m,
             )}
-            kpl={kplTable}
+            ipl={iplTable}
             icc={iccTable}
             loading={standingsLoading && tournamentMatches.length === 0}
+            onChangeIplYear={handleChangeIplYear}
             onSelectLiveMatch={() => setPage('live')}
           />
         ) : loading ? (

@@ -386,7 +386,7 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
     assert.match(refuseQ.data.answer, /can't answer/i);
   });
 
-  it('GET /api/matches and GET /api/standings return KPL + ICC matches with flags, points tables & rankings', async () => {
+  it('GET /api/matches and GET /api/standings return IPL (10 teams, 2023-2027) + ICC matches with flags', async () => {
     const matchesRes = await jsonReq('/api/matches');
     assert.equal(matchesRes.status, 200);
     const list = matchesRes.data.matches as Array<{
@@ -407,10 +407,12 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
     assert.ok(iccMatches.some((m) => m.format === 'ODI'));
     assert.ok(iccMatches.some((m) => m.format === 'TEST'));
 
-    const stRes = await jsonReq('/api/standings');
+    const stRes = await jsonReq('/api/standings?year=2024');
     assert.equal(stRes.status, 200);
-    assert.equal(stRes.data.standings.length, 6);
-    assert.equal(stRes.data.rankings.length, 6);
+    assert.equal(stRes.data.standings.length, 10);
+    assert.equal(stRes.data.rankings.length, 10);
+    assert.equal(stRes.data.ipl.champion, 'Kolkata Knight Riders');
+    assert.deepEqual(stRes.data.availableYears, [2027, 2026, 2025, 2024, 2023]);
     assert.ok(stRes.data.icc.standings.length >= 6);
     assert.ok(stRes.data.icc.standings.every((s: { flag?: string }) => Boolean(s.flag)));
     // Verify standings sorted by points desc, then NRR desc
@@ -425,26 +427,36 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
     assert.equal(stRes.data.standings[0].qualified, true);
     assert.equal(stRes.data.standings[4].qualified, false);
 
+    // 2027 pre-season lists all 10 IPL teams with 0 played
+    const st2027 = await jsonReq('/api/standings?year=2027');
+    assert.equal(st2027.status, 200);
+    assert.equal(st2027.data.standings.length, 10);
+    assert.equal(st2027.data.standings[0].played, 0);
+
     // Query parameter ?category=icc returns ICC table at top level
     const iccOnly = await jsonReq('/api/standings?category=icc');
     assert.equal(iccOnly.status, 200);
     assert.equal(iccOnly.data.standings[0].flag, 'IND');
   });
 
-  it('GET /api/leagues and GET /api/leagues/:code/standings return Men & Women leagues with year-wise points tables', async () => {
+  it('GET /api/leagues and GET /api/leagues/:code/standings return Men & Women leagues with 2023-2027 tables', async () => {
     const catalog = await jsonReq('/api/leagues');
     assert.equal(catalog.status, 200);
     const codes = (catalog.data.leagues as Array<{ code: string }>).map((l) => l.code);
     for (const required of ['IPL', 'WPL', 'SA20', 'SA20W', 'BBL', 'WBBL', 'MLC', 'WMLC']) {
       assert.ok(codes.includes(required), `Missing league ${required}`);
     }
-    assert.deepEqual(catalog.data.years, [2026, 2025, 2024]);
+    assert.deepEqual(catalog.data.years, [2027, 2026, 2025, 2024, 2023]);
 
-    const ipl2024 = await jsonReq('/api/leagues/IPL/standings?year=2024');
-    assert.equal(ipl2024.status, 200);
-    assert.equal(ipl2024.data.year, 2024);
-    assert.ok(ipl2024.data.standings.length >= 5);
-    assert.ok(ipl2024.data.champion);
+    const ipl2023 = await jsonReq('/api/leagues/IPL/standings?year=2023');
+    assert.equal(ipl2023.status, 200);
+    assert.equal(ipl2023.data.year, 2023);
+    assert.equal(ipl2023.data.standings.length, 10);
+    assert.equal(ipl2023.data.champion, 'Chennai Super Kings');
+
+    const ipl2025 = await jsonReq('/api/leagues/IPL/standings?year=2025');
+    assert.equal(ipl2025.status, 200);
+    assert.equal(ipl2025.data.champion, 'Royal Challengers Bengaluru');
 
     const wmlc2026 = await jsonReq('/api/leagues/WMLC/standings?year=2026');
     assert.equal(wmlc2026.status, 200);

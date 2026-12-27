@@ -9,7 +9,7 @@ export interface LeagueMeta {
   seasons: number[];
 }
 
-export const LEAGUE_YEARS = [2026, 2025, 2024];
+export const LEAGUE_YEARS = [2027, 2026, 2025, 2024, 2023];
 
 export const LEAGUES: LeagueMeta[] = [
   {
@@ -101,12 +101,16 @@ interface SeedTeam {
 
 const LEAGUE_TEAMS: Record<string, SeedTeam[]> = {
   IPL: [
-    { team: 'Kolkata Knight Riders', short: 'KKR' },
-    { team: 'Sunrisers Hyderabad', short: 'SRH' },
-    { team: 'Royal Challengers Bengaluru', short: 'RCB' },
     { team: 'Mumbai Indians', short: 'MI' },
     { team: 'Chennai Super Kings', short: 'CSK' },
+    { team: 'Royal Challengers Bengaluru', short: 'RCB' },
+    { team: 'Kolkata Knight Riders', short: 'KKR' },
+    { team: 'Sunrisers Hyderabad', short: 'SRH' },
     { team: 'Rajasthan Royals', short: 'RR' },
+    { team: 'Delhi Capitals', short: 'DC' },
+    { team: 'Punjab Kings', short: 'PBKS' },
+    { team: 'Gujarat Titans', short: 'GT' },
+    { team: 'Lucknow Super Giants', short: 'LSG' },
   ],
   WPL: [
     { team: 'Royal Challengers Bengaluru W', short: 'RCBW' },
@@ -181,10 +185,91 @@ export interface SeedStandingRow {
   champion: boolean;
 }
 
+// Official 10-team IPL standings (2023, 2024, 2025) + 2026 & pre-season 2027
+const IPL_SEASONS: Record<number, Array<{
+  short: string;
+  team: string;
+  w: number;
+  l: number;
+  t: number;
+  nrr: number;
+  form: Array<'W' | 'L' | 'T'>;
+  champion?: boolean;
+}>> = {
+  2023: [
+    { short: 'GT', team: 'Gujarat Titans', w: 10, l: 4, t: 0, nrr: 0.809, form: ['W', 'L', 'W', 'W', 'W'] },
+    { short: 'CSK', team: 'Chennai Super Kings', w: 8, l: 5, t: 1, nrr: 0.652, form: ['W', 'W', 'L', 'W', 'W'], champion: true },
+    { short: 'LSG', team: 'Lucknow Super Giants', w: 8, l: 5, t: 1, nrr: 0.284, form: ['L', 'W', 'W', 'W', 'L'] },
+    { short: 'MI', team: 'Mumbai Indians', w: 8, l: 6, t: 0, nrr: -0.044, form: ['W', 'W', 'L', 'W', 'W'] },
+    { short: 'RR', team: 'Rajasthan Royals', w: 7, l: 7, t: 0, nrr: 0.148, form: ['L', 'W', 'L', 'L', 'W'] },
+    { short: 'RCB', team: 'Royal Challengers Bengaluru', w: 7, l: 7, t: 0, nrr: 0.135, form: ['W', 'L', 'W', 'W', 'L'] },
+    { short: 'KKR', team: 'Kolkata Knight Riders', w: 6, l: 8, t: 0, nrr: -0.239, form: ['W', 'W', 'L', 'W', 'L'] },
+    { short: 'PBKS', team: 'Punjab Kings', w: 6, l: 8, t: 0, nrr: -0.304, form: ['L', 'L', 'W', 'L', 'L'] },
+    { short: 'DC', team: 'Delhi Capitals', w: 5, l: 9, t: 0, nrr: -0.808, form: ['W', 'L', 'L', 'W', 'L'] },
+    { short: 'SRH', team: 'Sunrisers Hyderabad', w: 4, l: 10, t: 0, nrr: -0.590, form: ['L', 'L', 'L', 'L', 'L'] },
+  ],
+  2024: [
+    { short: 'KKR', team: 'Kolkata Knight Riders', w: 9, l: 3, t: 2, nrr: 1.428, form: ['W', 'W', 'W', 'T', 'W'], champion: true },
+    { short: 'SRH', team: 'Sunrisers Hyderabad', w: 8, l: 5, t: 1, nrr: 0.414, form: ['W', 'L', 'W', 'T', 'W'] },
+    { short: 'RR', team: 'Rajasthan Royals', w: 8, l: 5, t: 1, nrr: 0.273, form: ['L', 'L', 'L', 'L', 'T'] },
+    { short: 'RCB', team: 'Royal Challengers Bengaluru', w: 7, l: 7, t: 0, nrr: 0.459, form: ['W', 'W', 'W', 'W', 'W'] },
+    { short: 'CSK', team: 'Chennai Super Kings', w: 7, l: 7, t: 0, nrr: 0.392, form: ['L', 'W', 'L', 'W', 'L'] },
+    { short: 'DC', team: 'Delhi Capitals', w: 7, l: 7, t: 0, nrr: -0.377, form: ['W', 'L', 'W', 'L', 'W'] },
+    { short: 'LSG', team: 'Lucknow Super Giants', w: 7, l: 7, t: 0, nrr: -0.667, form: ['L', 'L', 'L', 'W', 'L'] },
+    { short: 'GT', team: 'Gujarat Titans', w: 5, l: 7, t: 2, nrr: -1.063, form: ['L', 'W', 'T', 'T', 'L'] },
+    { short: 'PBKS', team: 'Punjab Kings', w: 5, l: 9, t: 0, nrr: -0.353, form: ['L', 'L', 'W', 'L', 'L'] },
+    { short: 'MI', team: 'Mumbai Indians', w: 4, l: 10, t: 0, nrr: -0.318, form: ['L', 'W', 'L', 'L', 'L'] },
+  ],
+  2025: [
+    { short: 'PBKS', team: 'Punjab Kings', w: 9, l: 4, t: 1, nrr: 0.372, form: ['W', 'W', 'W', 'L', 'W'] },
+    { short: 'RCB', team: 'Royal Challengers Bengaluru', w: 9, l: 4, t: 1, nrr: 0.301, form: ['W', 'W', 'T', 'L', 'W'], champion: true },
+    { short: 'GT', team: 'Gujarat Titans', w: 9, l: 5, t: 0, nrr: 0.254, form: ['W', 'W', 'W', 'L', 'L'] },
+    { short: 'MI', team: 'Mumbai Indians', w: 8, l: 6, t: 0, nrr: 1.142, form: ['W', 'L', 'W', 'W', 'L'] },
+    { short: 'DC', team: 'Delhi Capitals', w: 7, l: 6, t: 1, nrr: 0.011, form: ['L', 'T', 'L', 'L', 'W'] },
+    { short: 'SRH', team: 'Sunrisers Hyderabad', w: 6, l: 7, t: 1, nrr: -0.241, form: ['L', 'T', 'W', 'W', 'W'] },
+    { short: 'LSG', team: 'Lucknow Super Giants', w: 6, l: 8, t: 0, nrr: -0.376, form: ['L', 'L', 'L', 'W', 'L'] },
+    { short: 'KKR', team: 'Kolkata Knight Riders', w: 5, l: 7, t: 2, nrr: -0.305, form: ['W', 'W', 'L', 'T', 'L'] },
+    { short: 'RR', team: 'Rajasthan Royals', w: 4, l: 10, t: 0, nrr: -0.549, form: ['L', 'L', 'L', 'L', 'W'] },
+    { short: 'CSK', team: 'Chennai Super Kings', w: 4, l: 10, t: 0, nrr: -0.647, form: ['L', 'W', 'L', 'L', 'W'] },
+  ],
+  2026: [
+    { short: 'MI', team: 'Mumbai Indians', w: 9, l: 5, t: 0, nrr: 0.912, form: ['W', 'W', 'L', 'W', 'W'] },
+    { short: 'RCB', team: 'Royal Challengers Bengaluru', w: 9, l: 5, t: 0, nrr: 0.684, form: ['W', 'L', 'W', 'W', 'W'] },
+    { short: 'CSK', team: 'Chennai Super Kings', w: 8, l: 6, t: 0, nrr: 0.445, form: ['L', 'W', 'W', 'L', 'W'] },
+    { short: 'KKR', team: 'Kolkata Knight Riders', w: 8, l: 6, t: 0, nrr: 0.318, form: ['W', 'W', 'L', 'W', 'L'] },
+    { short: 'GT', team: 'Gujarat Titans', w: 7, l: 7, t: 0, nrr: 0.125, form: ['W', 'L', 'L', 'W', 'W'] },
+    { short: 'SRH', team: 'Sunrisers Hyderabad', w: 7, l: 7, t: 0, nrr: -0.088, form: ['L', 'W', 'W', 'L', 'L'] },
+    { short: 'DC', team: 'Delhi Capitals', w: 6, l: 8, t: 0, nrr: -0.241, form: ['W', 'L', 'L', 'W', 'L'] },
+    { short: 'RR', team: 'Rajasthan Royals', w: 6, l: 8, t: 0, nrr: -0.312, form: ['L', 'W', 'L', 'L', 'W'] },
+    { short: 'PBKS', team: 'Punjab Kings', w: 5, l: 9, t: 0, nrr: -0.584, form: ['L', 'L', 'W', 'L', 'L'] },
+    { short: 'LSG', team: 'Lucknow Super Giants', w: 5, l: 9, t: 0, nrr: -0.715, form: ['L', 'L', 'L', 'W', 'L'] },
+  ],
+  2027: [
+    { short: 'CSK', team: 'Chennai Super Kings', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'DC', team: 'Delhi Capitals', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'GT', team: 'Gujarat Titans', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'KKR', team: 'Kolkata Knight Riders', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'LSG', team: 'Lucknow Super Giants', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'MI', team: 'Mumbai Indians', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'PBKS', team: 'Punjab Kings', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'RR', team: 'Rajasthan Royals', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'RCB', team: 'Royal Challengers Bengaluru', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { short: 'SRH', team: 'Sunrisers Hyderabad', w: 0, l: 0, t: 0, nrr: 0, form: [] },
+  ],
+};
+
 const SEASON_PATTERNS: Record<
   number,
   Array<{ w: number; l: number; t: number; nrr: number; form: Array<'W' | 'L' | 'T'> }>
 > = {
+  2023: [
+    { w: 9, l: 4, t: 1, nrr: 1.124, form: ['W', 'W', 'L', 'W', 'W'] },
+    { w: 8, l: 5, t: 1, nrr: 0.582, form: ['W', 'L', 'W', 'T', 'W'] },
+    { w: 8, l: 6, t: 0, nrr: 0.245, form: ['W', 'W', 'L', 'W', 'L'] },
+    { w: 7, l: 7, t: 0, nrr: 0.085, form: ['L', 'W', 'W', 'L', 'W'] },
+    { w: 5, l: 9, t: 0, nrr: -0.412, form: ['L', 'L', 'W', 'L', 'L'] },
+    { w: 4, l: 10, t: 0, nrr: -0.945, form: ['L', 'W', 'L', 'L', 'L'] },
+  ],
   2024: [
     { w: 9, l: 4, t: 1, nrr: 1.428, form: ['W', 'W', 'W', 'T', 'W'] },
     { w: 8, l: 5, t: 1, nrr: 0.614, form: ['W', 'L', 'W', 'W', 'T'] },
@@ -209,9 +294,16 @@ const SEASON_PATTERNS: Record<
     { w: 3, l: 6, t: 0, nrr: -0.521, form: ['L', 'W', 'L', 'L', 'L'] },
     { w: 2, l: 7, t: 0, nrr: -0.964, form: ['L', 'L', 'W', 'L', 'L'] },
   ],
+  2027: [
+    { w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { w: 0, l: 0, t: 0, nrr: 0, form: [] },
+    { w: 0, l: 0, t: 0, nrr: 0, form: [] },
+  ],
 };
 
-// Rotate team ordering slightly per league & year so every season feels unique and authentic
 function rotateOrder<T>(items: T[], offset: number): T[] {
   const n = items.length;
   const shift = ((offset % n) + n) % n;
@@ -222,23 +314,46 @@ export function buildSeedLeagueStandings(): SeedStandingRow[] {
   const rows: SeedStandingRow[] = [];
 
   LEAGUES.forEach((league, lIdx) => {
+    if (league.code === 'IPL') {
+      for (const season of LEAGUE_YEARS) {
+        const list = IPL_SEASONS[season] || [];
+        for (const row of list) {
+          rows.push({
+            leagueCode: 'IPL',
+            gender: 'men',
+            season,
+            team: row.team,
+            short: row.short,
+            played: row.w + row.l + row.t,
+            won: row.w,
+            lost: row.l,
+            tied: row.t,
+            points: row.w * 2 + row.t,
+            netRunRate: row.nrr,
+            form: row.form,
+            champion: Boolean(row.champion),
+          });
+        }
+      }
+      return;
+    }
+
     const baseTeams = LEAGUE_TEAMS[league.code] || [];
     for (const season of LEAGUE_YEARS) {
-      const yearShift = season === 2024 ? 0 : season === 2025 ? 2 : 1;
+      const yearShift =
+        season === 2023 ? 3 : season === 2024 ? 0 : season === 2025 ? 2 : season === 2026 ? 1 : 0;
       const orderedTeams = rotateOrder(baseTeams, yearShift + (lIdx % 3));
       const pattern = SEASON_PATTERNS[season] || SEASON_PATTERNS[2026];
 
       orderedTeams.forEach((t, idx) => {
         const p = pattern[idx] || pattern[pattern.length - 1];
-        // For 5-team leagues like WPL, trim total matches cleanly
-        const scale = baseTeams.length === 5 && season !== 2026 ? 0.6 : 1;
-        const w = Math.max(1, Math.round(p.w * scale));
-        const l = Math.max(1, Math.round(p.l * scale));
-        const tied = baseTeams.length === 5 ? 0 : p.t;
+        const scale = baseTeams.length === 5 && season !== 2026 && season !== 2027 ? 0.6 : 1;
+        const w = season === 2027 ? 0 : Math.max(1, Math.round(p.w * scale));
+        const l = season === 2027 ? 0 : Math.max(1, Math.round(p.l * scale));
+        const tied = baseTeams.length === 5 || season === 2027 ? 0 : p.t;
         const played = w + l + tied;
         const points = w * 2 + tied;
-        // Deterministic tiny NRR offset per league
-        const nrrJitter = ((lIdx % 5) - 2) * 0.04;
+        const nrrJitter = season === 2027 ? 0 : ((lIdx % 5) - 2) * 0.04;
         const netRunRate = Number((p.nrr + nrrJitter).toFixed(3));
 
         rows.push({
@@ -254,7 +369,6 @@ export function buildSeedLeagueStandings(): SeedStandingRow[] {
           points,
           netRunRate,
           form: p.form,
-          // Past completed seasons crown #1 team as Champion
           champion: season < 2026 && idx === 0,
         });
       });
@@ -306,6 +420,22 @@ export function getSeedLeagueFixtures(nowMs: number) {
       winnerShort: 'RCB',
       resultText: 'RCB won by 15 runs',
       playerOfMatch: 'V. Kohli (79 off 45)',
+    },
+    {
+      id: 'lg-ipl-3',
+      matchNumber: 3,
+      title: 'Gujarat Titans vs Punjab Kings',
+      shortTitle: 'GT vs PBKS',
+      teamA: 'Gujarat Titans',
+      teamAShort: 'GT',
+      teamB: 'Punjab Kings',
+      teamBShort: 'PBKS',
+      venue: 'Narendra Modi Stadium, Ahmedabad',
+      maxOvers: 20,
+      leagueCode: 'IPL',
+      series: 'IPL 2026',
+      status: 'upcoming' as const,
+      startTime: new Date(nowMs + 1 * 86_400_000).toISOString(),
     },
     {
       id: 'lg-wpl-1',

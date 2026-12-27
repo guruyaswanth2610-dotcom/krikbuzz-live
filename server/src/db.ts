@@ -890,7 +890,16 @@ export class Database {
       );
     }
 
-    // Seed year-wise league standings (2024, 2025, 2026) idempotently
+    // Seed / upgrade year-wise league standings (2023-2027, 10 IPL teams) idempotently
+    const iplCheck = this.db
+      .prepare(
+        "SELECT COUNT(*) AS cnt FROM league_standings WHERE league_code = 'IPL' AND season IN (2023, 2024, 2025, 2026, 2027)",
+      )
+      .get() as { cnt: number } | undefined;
+    if (!iplCheck || Number(iplCheck.cnt) < 50) {
+      this.db.exec('DELETE FROM league_standings;');
+    }
+
     const insertStanding = this.db.prepare(
       `INSERT OR IGNORE INTO league_standings (
         league_code, gender, season, team, short,

@@ -155,22 +155,60 @@ export function createApp(
   });
 
   app.get('/api/standings', (req, res) => {
-    const category = req.query.category === 'icc' ? 'icc' : 'kpl';
-    const kpl = db.getTournamentStandings('kpl');
+    const { years } = db.getLeaguesCatalog();
+    const yearRaw = Number(req.query.year || 2026);
+    const year = years.includes(yearRaw) ? yearRaw : 2026;
+    const category = req.query.category === 'icc' ? 'icc' : 'ipl';
+
+    const iplData = db.getLeagueStandings('IPL', year);
+    const iplRankings = iplData.standings.map((t) => {
+      const winPct = t.played > 0 ? Math.round((t.won / t.played) * 100) : 0;
+      const rating = Math.round(
+        Math.max(
+          60,
+          Math.min(
+            150,
+            100 + t.points * 2.2 + t.netRunRate * 14 + (t.played > 0 ? (winPct - 50) * 0.18 : 0),
+          ),
+        ),
+      );
+      return {
+        rank: t.rank,
+        team: t.team,
+        short: t.short,
+        flag: null,
+        rating,
+        winPct,
+        points: t.points,
+        netRunRate: t.netRunRate,
+        played: t.played,
+        won: t.won,
+        avgScore: t.played > 0 ? 178 + Math.round(t.netRunRate * 12) : 0,
+        form: t.form,
+      };
+    });
+
     const icc = db.getTournamentStandings('icc');
-    const active = category === 'icc' ? icc : kpl;
+    const activeStandings = category === 'icc' ? icc.standings : iplData.standings;
+    const activeRankings = category === 'icc' ? icc.rankings : iplRankings;
+
     res.json({
       tournament:
         category === 'icc'
           ? 'ICC International Standings 2026'
-          : 'Krikbuzz Premier League 2026',
-      season: '2026',
-      standings: active.standings,
-      rankings: active.rankings,
-      kpl: {
-        tournament: 'Krikbuzz Premier League 2026',
-        standings: kpl.standings,
-        rankings: kpl.rankings,
+          : `IPL ${year} Points Table`,
+      season: String(year),
+      year,
+      availableYears: years,
+      standings: activeStandings,
+      rankings: activeRankings,
+      ipl: {
+        tournament: `IPL ${year} Points Table`,
+        year,
+        availableYears: years,
+        champion: iplData.champion,
+        standings: iplData.standings,
+        rankings: iplRankings,
       },
       icc: {
         tournament: 'ICC International Standings 2026',
