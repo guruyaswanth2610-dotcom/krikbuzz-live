@@ -30,6 +30,8 @@ export class ApiError extends Error {
   }
 }
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
 async function request<T>(
   path: string,
   options: { method?: string; body?: unknown; token?: string | null } = {},
@@ -38,7 +40,7 @@ async function request<T>(
   if (options.token) {
     headers.Authorization = `Bearer ${options.token}`;
   }
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method: options.method || 'GET',
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,

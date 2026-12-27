@@ -51,9 +51,12 @@ export function useMatchSocket(
         return;
       }
 
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+      const wsBase = apiBase
+        ? apiBase.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:')
+        : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
       const since = lastSeqRef.current || 0;
-      const url = `${proto}//${window.location.host}/ws?matchId=${encodeURIComponent(
+      const url = `${wsBase}/ws?matchId=${encodeURIComponent(
         matchId,
       )}&since=${since}`;
 

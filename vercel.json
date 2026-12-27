@@ -1,0 +1,11 @@
+{
+  "buildCommand": "npm --prefix client install && npm --prefix client run build",
+  "outputDirectory": "client/dist",
+  "framework": "vite",
+  "rewrites": [
+    {
+      "source": "/((?!api/|ws|assets/|manifest\\.json|sw\\.js|icon\\.svg).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
