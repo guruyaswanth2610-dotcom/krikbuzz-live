@@ -1,10 +1,18 @@
-import { Bell, BellOff, Radio, Wifi, WifiOff, Zap } from 'lucide-react';
+import { Bell, BellOff, Radio, TrendingUp, Users, Wifi, WifiOff, Zap } from 'lucide-react';
+import {
+  buildRecentRibbon,
+  computeCurrentPartnership,
+  computeProjectedScores,
+  computeWinProbability,
+} from '../cricketAnalytics';
 import type { BallRecord, MatchInfo, Scorecard } from '../types';
 import type { ConnectionState } from '../useMatchSocket';
+import { TeamFlag } from './TeamFlag';
 
 interface Props {
   match: MatchInfo;
   scorecard: Scorecard;
+  balls: BallRecord[];
   latestBall: BallRecord | null;
   wsStatus: ConnectionState;
   replayedCount: number;
@@ -29,9 +37,29 @@ export function outcomeLabel(outcome: string): string {
   return `${outcome} run${outcome === '1' ? '' : 's'}`;
 }
 
+function eventBannerText(outcome: string): { main: string; sub: string; cls: string } {
+  switch (outcome) {
+    case 'W':
+      return { main: 'W', sub: 'WICKET!', cls: 'evt-wicket' };
+    case '6':
+      return { main: '6', sub: 'SIX!', cls: 'evt-six' };
+    case '4':
+      return { main: '4', sub: 'FOUR!', cls: 'evt-four' };
+    case 'Wd':
+      return { main: 'Wd', sub: 'WIDE', cls: 'evt-extra' };
+    case 'Nb':
+      return { main: 'Nb', sub: 'NO BALL', cls: 'evt-extra' };
+    case '0':
+      return { main: '0', sub: 'DOT', cls: 'evt-dot' };
+    default:
+      return { main: outcome, sub: `RUN${outcome === '1' ? '' : 'S'}`, cls: 'evt-run' };
+  }
+}
+
 export function Scoreboard({
   match,
   scorecard,
+  balls,
   latestBall,
   wsStatus,
   replayedCount,
@@ -43,15 +71,18 @@ export function Scoreboard({
     scorecard.innings.find((i) => i.innings === scorecard.currentInnings) ||
     scorecard.innings[0];
 
-  const strikerRow = activeInn?.batting.find(
-    (b) => b.name === scorecard.striker,
-  );
-  const nonStrikerRow = activeInn?.batting.find(
-    (b) => b.name === scorecard.nonStriker,
-  );
-  const bowlerRow = activeInn?.bowling.find(
-    (b) => b.name === scorecard.currentBowler,
-  );
+  const strikerRow = activeInn?.batting.find((b) => b.name === scorecard.striker);
+  const nonStrikerRow = activeInn?.batting.find((b) => b.name === scorecard.nonStriker);
+  const bowlerRow = activeInn?.bowling.find((b) => b.name === scorecard.currentBowler);
+
+  const winProb = computeWinProbability(scorecard);
+  const partnership = computeCurrentPartnership(balls, scorecard);
+  const projected = computeProjectedScores(scorecard);
+  const ribbon = buildRecentRibbon(balls, scorecard);
+
+  const battingFlag =
+    scorecard.currentInnings === 1 ? match.teamAFlag : match.teamBFlag;
+  const evt = latestBall ? eventBannerText(latestBall.outcome) : null;
 
   const chaseProgress =
     scorecard.target && scorecard.target > 0
@@ -59,10 +90,8 @@ export function Scoreboard({
       : 0;
 
   return (
-    <section
-      className="scoreboard-card"
-      aria-label="Live match scoreboard"
-    >
+    <section className="crex-hero" aria-label="Live match scoreboard">
+      {/* Status top bar */}
       <div className="sb-top-row">
         <div className="sb-meta">
           <span
@@ -77,18 +106,19 @@ export function Scoreboard({
           >
             {wsStatus === 'live' ? (
               <>
-                <Radio size={12} className="pulse-icon" /> LIVE
+                <Radio size={11} className="pulse-icon" /> LIVE
               </>
             ) : wsStatus === 'offline' ? (
               <>
-                <WifiOff size={12} /> OFFLINE
+                <WifiOff size={11} /> OFFLINE
               </>
             ) : (
               <>
-                <Wifi size={12} /> {wsStatus === 'syncing' ? 'SYNCING' : 'RECONNECTING'}
+                <Wifi size={11} /> {wsStatus === 'syncing' ? 'SYNCING' : 'RECONNECTING'}
               </>
             )}
           </span>
+          <span className="crex-fmt-tag">{match.format || 'T20'}</span>
           <span className="sb-venue">
             {match.venue} • Cycle #{scorecard.cycle}
           </span>
@@ -103,13 +133,8 @@ export function Scoreboard({
               ? 'Disable wicket push notifications'
               : 'Enable wicket push notifications'
           }
-          title={
-            notificationsEnabled
-              ? 'Wicket alerts ON'
-              : 'Get notified on wickets'
-          }
         >
-          {notificationsEnabled ? <Bell size={14} /> : <BellOff size={14} />}
+          {notificationsEnabled ? <Bell size={13} /> : <BellOff size={13} />}
           <span className="hide-xs">{notificationsEnabled ? 'Alerts On' : 'Alerts'}</span>
         </button>
       </div>
@@ -123,25 +148,57 @@ export function Scoreboard({
 
       {wsStatus === 'offline' && (
         <div className="offline-banner" role="alert">
-          <WifiOff size={14} /> You are offline — showing your last cached scorecard. Will replay missed balls when back online.
+          <WifiOff size={14} /> Offline — showing cached scorecard. Missed balls will replay automatically on reconnect.
         </div>
       )}
 
-      <div className="sb-main">
-        <div className="sb-team-block">
-          <div className="sb-match-title">{match.title}</div>
-          <div className="sb-score-line" aria-live="polite" aria-atomic="true">
-            <span className="sb-team-code">{scorecard.battingTeamShort}</span>
-            <span className="sb-score-num">
-              {scorecard.runs}/{scorecard.wickets}
+      {/* CREX Main Score Row + Live Ball Callout Box */}
+      <div className="crex-score-grid">
+        <div className="crex-score-left">
+          <div className="crex-team-header">
+            <TeamFlag
+              code={battingFlag}
+              fallbackShort={scorecard.battingTeamShort}
+              label={scorecard.battingTeam}
+            />
+            <span className="crex-team-name">{scorecard.battingTeam}</span>
+            <span className="crex-inn-pill">INN {scorecard.currentInnings}</span>
+          </div>
+
+          <div className="crex-score-line" aria-live="polite" aria-atomic="true">
+            <span className="crex-big-score">
+              {scorecard.runs}-{scorecard.wickets}
             </span>
-            <span className="sb-overs">({scorecard.overs} / {scorecard.maxOvers})</span>
+            <span className="crex-overs">
+              {scorecard.overs}
+              <span className="crex-overs-max"> / {scorecard.maxOvers}</span>
+            </span>
+          </div>
+
+          <div className="crex-rates-row">
+            <span className="crex-rate-chip">
+              CRR <strong>{scorecard.runRate.toFixed(2)}</strong>
+            </span>
+            {scorecard.requiredRunRate !== null && scorecard.currentInnings === 2 && (
+              <span className="crex-rate-chip rrr">
+                RRR <strong>{scorecard.requiredRunRate.toFixed(2)}</strong>
+              </span>
+            )}
+            <span className="crex-rate-chip">
+              <Users size={11} /> P&apos;ship{' '}
+              <strong>
+                {partnership.runs} ({partnership.balls})
+              </strong>
+            </span>
+            <span className="crex-rate-chip muted">SEQ #{scorecard.lastSeq}</span>
           </div>
 
           {scorecard.currentInnings === 2 && inn1 && (
-            <div className="sb-prev-inn">
-              {inn1.battingTeamShort} {inn1.runs}/{inn1.wickets} ({inn1.overs})
-              {scorecard.target !== null && ` • Target ${scorecard.target}`}
+            <div className="crex-prev-line">
+              {inn1.battingTeamShort} <strong>{inn1.runs}-{inn1.wickets}</strong> ({inn1.overs})
+              {scorecard.target !== null && (
+                <span> • Target <strong>{scorecard.target}</strong></span>
+              )}
             </div>
           )}
 
@@ -149,102 +206,185 @@ export function Scoreboard({
             <div className="sb-result">{scorecard.resultText}</div>
           ) : scorecard.status === 'innings_break' ? (
             <div className="sb-result sb-break">
-              Innings Break • {scorecard.bowlingTeamShort} need{' '}
-              {scorecard.target} to win
+              Innings Break • {scorecard.bowlingTeamShort} need {scorecard.target} to win
             </div>
           ) : scorecard.runsNeeded !== null && scorecard.ballsRemaining !== null ? (
-            <div className="sb-chase-block">
-              <div className="sb-chase-text">
-                Need <strong>{scorecard.runsNeeded}</strong> off{' '}
-                <strong>{scorecard.ballsRemaining}</strong> balls • RRR{' '}
-                <strong>{scorecard.requiredRunRate?.toFixed(2)}</strong>
+            <div className="crex-chase-wrap">
+              <div className="crex-chase-text">
+                {scorecard.battingTeamShort} need{' '}
+                <strong>{scorecard.runsNeeded} runs</strong> in{' '}
+                <strong>{scorecard.ballsRemaining} balls</strong>
               </div>
               <div className="chase-bar" aria-hidden="true">
-                <div
-                  className="chase-bar-fill"
-                  style={{ width: `${chaseProgress}%` }}
-                />
+                <div className="chase-bar-fill" style={{ width: `${chaseProgress}%` }} />
               </div>
             </div>
           ) : null}
         </div>
 
-        <div className="sb-stats-grid">
-          <div className="sb-stat">
-            <span className="sb-stat-label">CRR</span>
-            <span className="sb-stat-val">{scorecard.runRate.toFixed(2)}</span>
-          </div>
-          <div className="sb-stat">
-            <span className="sb-stat-label">INN</span>
-            <span className="sb-stat-val">{scorecard.currentInnings}/2</span>
-          </div>
-          <div className="sb-stat">
-            <span className="sb-stat-label">SEQ</span>
-            <span className="sb-stat-val">#{scorecard.lastSeq}</span>
-          </div>
+        {/* Iconic CREX live ball event box */}
+        <div
+          key={latestBall ? `evt-${latestBall.seq}` : 'evt-idle'}
+          className={`crex-event-box ${evt ? evt.cls : 'evt-dot'}`}
+          aria-live="assertive"
+        >
+          <span className="crex-evt-main">{evt ? evt.main : '•'}</span>
+          <span className="crex-evt-sub">{evt ? evt.sub : 'READY'}</span>
         </div>
       </div>
 
-      {/* Active crease */}
-      <div className="sb-crease">
-        <div className="crease-group">
-          <div className="crease-player striker">
-            <span className="player-name">{scorecard.striker}*</span>
-            <span className="player-stat">
-              {strikerRow ? `${strikerRow.runs} (${strikerRow.balls})` : '0 (0)'}
-            </span>
-          </div>
-          <div className="crease-player">
-            <span className="player-name">{scorecard.nonStriker}</span>
-            <span className="player-stat">
-              {nonStrikerRow
-                ? `${nonStrikerRow.runs} (${nonStrikerRow.balls})`
-                : '0 (0)'}
-            </span>
-          </div>
-        </div>
-
-        <div className="crease-bowler">
-          <span className="bowler-tag">BOWL</span>
-          <span className="player-name">{scorecard.currentBowler}</span>
-          <span className="player-stat">
-            {bowlerRow
-              ? `${bowlerRow.wickets}/${bowlerRow.runsConceded} (${bowlerRow.overs})`
-              : '0/0 (0.0)'}
+      {/* CREX Signature Live Win Probability Meter */}
+      <div className="win-prob-card" aria-label="Live win probability">
+        <div className="wp-top">
+          <span className="wp-team wp-a">
+            <strong>{winProb.teamAShort}</strong> {winProb.teamAPct}%
+          </span>
+          <span className="wp-label">
+            <TrendingUp size={11} /> WIN PROBABILITY • {winProb.summary}
+          </span>
+          <span className="wp-team wp-b">
+            {winProb.teamBPct}% <strong>{winProb.teamBShort}</strong>
           </span>
         </div>
+        <div className="wp-track" aria-hidden="true">
+          <div className="wp-fill-a" style={{ width: `${winProb.teamAPct}%` }} />
+          <div className="wp-fill-b" style={{ width: `${winProb.teamBPct}%` }} />
+        </div>
       </div>
 
-      {/* Current over strip */}
-      <div className="over-strip" aria-label={`Over ${scorecard.currentOver} deliveries`}>
-        <span className="over-strip-label">OVER {scorecard.currentOver}</span>
-        <div className="over-pills">
-          {scorecard.currentOverBalls.length === 0 ? (
-            <span className="over-empty">Waiting for first ball…</span>
+      {/* Projected Score strip (Innings 1) */}
+      {projected && (
+        <div className="projected-strip" aria-label="Projected innings score">
+          <span className="proj-title">PROJECTED ({scorecard.maxOvers} OV)</span>
+          <div className="proj-values">
+            <span>
+              {(Math.max(4, scorecard.runRate - 1.5)).toFixed(1)} rpo{' '}
+              <strong>{projected.conservative}</strong>
+            </span>
+            <span className="proj-mid">
+              {scorecard.runRate.toFixed(1)} rpo{' '}
+              <strong>{projected.atCurrent}</strong>
+            </span>
+            <span>
+              {(scorecard.runRate + 2).toFixed(1)} rpo{' '}
+              <strong>{projected.aggressive}</strong>
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* CREX Active Batters & Bowler Cards */}
+      <div className="crex-crease-grid">
+        <div className="crease-card active-batter">
+          <div className="cc-top">
+            <span className="cc-name">{scorecard.striker}*</span>
+            <span className="cc-score">
+              {strikerRow ? (
+                <>
+                  <strong>{strikerRow.runs}</strong>
+                  <span className="cc-balls">({strikerRow.balls})</span>
+                </>
+              ) : (
+                <>
+                  <strong>0</strong>
+                  <span className="cc-balls">(0)</span>
+                </>
+              )}
+            </span>
+          </div>
+          <div className="cc-sub">
+            4s: {strikerRow?.fours ?? 0} • 6s: {strikerRow?.sixes ?? 0} • SR:{' '}
+            {strikerRow ? strikerRow.strikeRate.toFixed(1) : '0.0'}
+          </div>
+        </div>
+
+        <div className="crease-card">
+          <div className="cc-top">
+            <span className="cc-name">{scorecard.nonStriker}</span>
+            <span className="cc-score">
+              {nonStrikerRow ? (
+                <>
+                  <strong>{nonStrikerRow.runs}</strong>
+                  <span className="cc-balls">({nonStrikerRow.balls})</span>
+                </>
+              ) : (
+                <>
+                  <strong>0</strong>
+                  <span className="cc-balls">(0)</span>
+                </>
+              )}
+            </span>
+          </div>
+          <div className="cc-sub">
+            4s: {nonStrikerRow?.fours ?? 0} • 6s: {nonStrikerRow?.sixes ?? 0} • SR:{' '}
+            {nonStrikerRow ? nonStrikerRow.strikeRate.toFixed(1) : '0.0'}
+          </div>
+        </div>
+
+        <div className="crease-card bowler-card">
+          <div className="cc-top">
+            <span className="cc-name">
+              <span className="bowler-tag">BOWL</span> {scorecard.currentBowler}
+            </span>
+            <span className="cc-score">
+              <strong>
+                {bowlerRow ? `${bowlerRow.wickets}-${bowlerRow.runsConceded}` : '0-0'}
+              </strong>
+              <span className="cc-balls">({bowlerRow?.overs ?? '0.0'})</span>
+            </span>
+          </div>
+          <div className="cc-sub">
+            Econ: {bowlerRow ? bowlerRow.economy.toFixed(2) : '0.00'} • M:{' '}
+            {bowlerRow?.maidens ?? 0}
+          </div>
+        </div>
+      </div>
+
+      {/* CREX Recent Balls Ribbon (grouped by over with dividers) */}
+      <div className="crex-ribbon" aria-label="Recent deliveries by over">
+        <span className="ribbon-label">RECENT</span>
+        <div className="ribbon-scroll">
+          {ribbon.length === 0 ? (
+            <span className="over-empty">Waiting for first delivery…</span>
           ) : (
-            scorecard.currentOverBalls.map((outcome, i) => (
-              <span
-                key={`${scorecard.currentOver}-${i}-${outcome}`}
-                className={`ball-pill ${outcomeClass(outcome)}`}
-                aria-label={outcomeLabel(outcome)}
-              >
-                {outcome}
-              </span>
+            ribbon.map((g, gi) => (
+              <div key={g.key} className="ribbon-group">
+                {gi > 0 && <span className="ribbon-divider" aria-hidden="true" />}
+                <span className="ribbon-over">Ov {g.over}</span>
+                {g.outcomes.map((o, oi) => (
+                  <span
+                    key={`${g.key}-${oi}`}
+                    className={`ball-pill sm ${outcomeClass(o)}`}
+                    aria-label={outcomeLabel(o)}
+                  >
+                    {o}
+                  </span>
+                ))}
+                <span className="ribbon-runs">={g.runs}</span>
+              </div>
             ))
           )}
         </div>
       </div>
 
-      {/* Live AI commentary ticker */}
+      {/* Latest AI commentary ticker */}
       {latestBall && (
         <div
-          className={`ticker-bar ${latestBall.isWicket ? 'ticker-wicket' : latestBall.outcome === '6' ? 'ticker-six' : latestBall.outcome === '4' ? 'ticker-four' : ''}`}
+          className={`ticker-bar ${
+            latestBall.isWicket
+              ? 'ticker-wicket'
+              : latestBall.outcome === '6'
+                ? 'ticker-six'
+                : latestBall.outcome === '4'
+                  ? 'ticker-four'
+                  : ''
+          }`}
           aria-live="polite"
         >
-          <span className="ticker-badge">{latestBall.outcome}</span>
+          <span className="ticker-badge">{latestBall.overBall}</span>
           <p className="ticker-text">
             {latestBall.commentary ||
-              `${latestBall.overBall}: ${latestBall.bowler} to ${latestBall.batter} — ${outcomeLabel(latestBall.outcome)}.`}
+              `${latestBall.bowler} to ${latestBall.batter} — ${outcomeLabel(latestBall.outcome)}.`}
           </p>
         </div>
       )}

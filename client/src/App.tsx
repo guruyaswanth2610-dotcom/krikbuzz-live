@@ -17,6 +17,7 @@ import { AskPanel } from './components/AskPanel';
 import { AuthModal } from './components/AuthModal';
 import { BallFeed } from './components/BallFeed';
 import { ChatPanel } from './components/ChatPanel';
+import { MatchCarousel } from './components/MatchCarousel';
 import { MatchesStandingsPanel } from './components/MatchesStandingsPanel';
 import { PredictionsPanel } from './components/PredictionsPanel';
 import { Scoreboard } from './components/Scoreboard';
@@ -158,6 +159,10 @@ export function App() {
       setStandingsLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    void loadTournament();
+  }, [loadTournament]);
 
   useEffect(() => {
     if (page === 'matches') {
@@ -536,6 +541,17 @@ export function App() {
       )}
 
       <main className="main-content">
+        {/* CREX-style horizontal match strip */}
+        {tournamentMatches.length > 0 && (
+          <MatchCarousel
+            matches={tournamentMatches}
+            liveScorecard={scorecard}
+            activePage={page}
+            onOpenLive={() => setPage('live')}
+            onOpenMatches={() => setPage('matches')}
+          />
+        )}
+
         {page === 'matches' ? (
           <MatchesStandingsPanel
             matches={tournamentMatches.map((m) =>
@@ -568,6 +584,7 @@ export function App() {
             <Scoreboard
               match={match}
               scorecard={scorecard}
+              balls={balls}
               latestBall={latestBall}
               wsStatus={wsStatus}
               replayedCount={replayedCount}
@@ -756,6 +773,62 @@ export function App() {
           onSignup={handleSignup}
         />
       )}
+
+      {/* CREX-style sticky mobile bottom navigation */}
+      <nav className="mobile-bottom-nav" aria-label="Quick app navigation">
+        <button
+          type="button"
+          className={page === 'live' && mobileTab === 'feed' ? 'active' : ''}
+          onClick={() => {
+            setPage('live');
+            setMobileTab('feed');
+          }}
+        >
+          <Radio size={18} />
+          <span>Live</span>
+        </button>
+        <button
+          type="button"
+          className={page === 'matches' ? 'active' : ''}
+          onClick={() => setPage('matches')}
+        >
+          <Calendar size={18} />
+          <span>Matches</span>
+        </button>
+        <button
+          type="button"
+          className={page === 'live' && mobileTab === 'predict' ? 'active' : ''}
+          onClick={() => {
+            setPage('live');
+            setMobileTab('predict');
+          }}
+        >
+          <Trophy size={18} />
+          <span>Predict</span>
+        </button>
+        <button
+          type="button"
+          className={page === 'live' && mobileTab === 'chat' ? 'active' : ''}
+          onClick={() => {
+            setPage('live');
+            setMobileTab('chat');
+          }}
+        >
+          <MessageSquare size={18} />
+          <span>Chat</span>
+        </button>
+        <button
+          type="button"
+          className={page === 'live' && mobileTab === 'ask' ? 'active' : ''}
+          onClick={() => {
+            setPage('live');
+            setMobileTab('ask');
+          }}
+        >
+          <Bot size={18} />
+          <span>Ask AI</span>
+        </button>
+      </nav>
     </div>
   );
 }
