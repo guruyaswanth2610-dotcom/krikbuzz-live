@@ -29,7 +29,8 @@ export interface MatchRow {
   venue: string;
   maxOvers: number;
   status: 'live' | 'innings_break' | 'upcoming' | 'completed';
-  category?: 'kpl' | 'icc';
+  category?: 'kpl' | 'icc' | 'league';
+  leagueCode?: string | null;
   format?: 'T20' | 'T20I' | 'ODI' | 'TEST';
   series?: string | null;
   teamAFlag?: string | null;
@@ -68,6 +69,18 @@ export interface StandingRow {
   netRunRate: number;
   form: Array<'W' | 'L' | 'T'>;
   qualified: boolean;
+  champion?: boolean;
+}
+
+export interface LeagueInfo {
+  code: string;
+  name: string;
+  shortName: string;
+  gender: 'men' | 'women';
+  country: string;
+  format: 'T20';
+  accent: string;
+  seasons: number[];
 }
 
 export interface TeamRankingRow {

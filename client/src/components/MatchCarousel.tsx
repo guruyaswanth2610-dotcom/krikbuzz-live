@@ -60,7 +60,7 @@ export function MatchCarousel({
             >
               <div className="strip-head">
                 <span className="strip-series">
-                  {m.format || 'T20'} • {m.category === 'icc' ? 'ICC' : 'KPL'}
+                  {m.format || 'T20'} • {m.leagueCode || (m.category === 'icc' ? 'ICC' : 'KPL')}
                 </span>
                 {isLive ? (
                   <span className="strip-status-live">

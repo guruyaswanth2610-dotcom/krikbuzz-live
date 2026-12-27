@@ -4,6 +4,12 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashPassword } from './auth';
 import { config } from './config';
+import {
+  LEAGUES,
+  LEAGUE_YEARS,
+  buildSeedLeagueStandings,
+  getSeedLeagueFixtures,
+} from './leagues';
 import type {
   BallOutcome,
   BallRecord,
@@ -44,7 +50,8 @@ function mapMatchRow(row: Record<string, unknown>): MatchRow {
     venue: String(row.venue),
     maxOvers: Number(row.max_overs),
     status: String(row.status) as MatchRow['status'],
-    category: (row.category ? String(row.category) : 'kpl') as 'kpl' | 'icc',
+    category: (row.category ? String(row.category) : 'kpl') as 'kpl' | 'icc' | 'league',
+    leagueCode: row.league_code ? String(row.league_code) : null,
     format: (row.format ? String(row.format) : 'T20') as MatchRow['format'],
     series: row.series ? String(row.series) : null,
     teamAFlag: row.team_a_flag ? String(row.team_a_flag) : null,
@@ -270,6 +277,26 @@ export class Database {
       );
 
       CREATE INDEX IF NOT EXISTS idx_chat_match ON chat_messages(match_id, id DESC);
+
+      CREATE TABLE IF NOT EXISTS league_standings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        league_code TEXT NOT NULL,
+        gender TEXT NOT NULL CHECK(gender IN ('men', 'women')),
+        season INTEGER NOT NULL,
+        team TEXT NOT NULL,
+        short TEXT NOT NULL,
+        played INTEGER NOT NULL,
+        won INTEGER NOT NULL,
+        lost INTEGER NOT NULL,
+        tied INTEGER NOT NULL DEFAULT 0,
+        points INTEGER NOT NULL,
+        net_run_rate REAL NOT NULL,
+        form_json TEXT NOT NULL,
+        champion INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(league_code, season, short)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_league_standings_lookup ON league_standings(league_code, season);
     `);
 
     // Safe additive migrations for existing SQLite files
@@ -294,6 +321,7 @@ export class Database {
       ['series', 'TEXT'],
       ['team_a_flag', 'TEXT'],
       ['team_b_flag', 'TEXT'],
+      ['league_code', 'TEXT'],
     ];
     for (const [col, type] of additions) {
       if (!existingCols.has(col)) {
@@ -820,6 +848,72 @@ export class Database {
         nowIso,
       );
     }
+
+    // Seed global T20 league fixtures (IPL, WPL, SA20, SA20W, BBL, WBBL, MLC, WMLC)
+    const leagueFixtures = getSeedLeagueFixtures(nowMs);
+    const insertLeagueFixture = this.db.prepare(
+      `INSERT OR IGNORE INTO matches (
+        id, title, short_title, team_a, team_a_short, team_b, team_b_short,
+        venue, max_overs, status, category, league_code, format, series,
+        team_a_flag, team_b_flag, current_cycle, paused, is_demo,
+        match_number, start_time, team_a_score, team_b_score,
+        team_a_runs, team_a_balls, team_b_runs, team_b_balls,
+        winner_short, result_text, player_of_match, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'league', ?, 'T20', ?, NULL, NULL, 1, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const f of leagueFixtures) {
+      insertLeagueFixture.run(
+        f.id,
+        f.title,
+        f.shortTitle,
+        f.teamA,
+        f.teamAShort,
+        f.teamB,
+        f.teamBShort,
+        f.venue,
+        f.maxOvers,
+        f.status,
+        f.leagueCode,
+        f.series,
+        f.matchNumber,
+        f.startTime,
+        f.teamAScore ?? null,
+        f.teamBScore ?? null,
+        f.teamARuns ?? null,
+        f.teamABalls ?? null,
+        f.teamBRuns ?? null,
+        f.teamBBalls ?? null,
+        f.winnerShort ?? null,
+        f.resultText ?? null,
+        f.playerOfMatch ?? null,
+        nowIso,
+      );
+    }
+
+    // Seed year-wise league standings (2024, 2025, 2026) idempotently
+    const insertStanding = this.db.prepare(
+      `INSERT OR IGNORE INTO league_standings (
+        league_code, gender, season, team, short,
+        played, won, lost, tied, points, net_run_rate, form_json, champion
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const row of buildSeedLeagueStandings()) {
+      insertStanding.run(
+        row.leagueCode,
+        row.gender,
+        row.season,
+        row.team,
+        row.short,
+        row.played,
+        row.won,
+        row.lost,
+        row.tied,
+        row.points,
+        row.netRunRate,
+        JSON.stringify(row.form),
+        row.champion ? 1 : 0,
+      );
+    }
   }
 
   close(): void {
@@ -1057,6 +1151,77 @@ export class Database {
       .map((t, i) => ({ ...t, rank: i + 1 }));
 
     return { standings, rankings };
+  }
+
+  getLeagueStandings(
+    leagueCode: string,
+    season: number,
+  ): {
+    standings: StandingRow[];
+    champion: string | null;
+    matches: MatchRow[];
+  } {
+    const code = leagueCode.toUpperCase();
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM league_standings
+         WHERE league_code = ? AND season = ?
+         ORDER BY points DESC, net_run_rate DESC, won DESC, team ASC`,
+      )
+      .all(code, season) as Record<string, unknown>[];
+
+    let champion: string | null = null;
+    const standings: StandingRow[] = rows.map((row, idx) => {
+      const isChamp = Number(row.champion) === 1;
+      if (isChamp) champion = String(row.team);
+      let form: Array<'W' | 'L' | 'T'> = [];
+      try {
+        form = JSON.parse(String(row.form_json || '[]'));
+      } catch {
+        form = [];
+      }
+      return {
+        rank: idx + 1,
+        team: String(row.team),
+        short: String(row.short),
+        flag: null,
+        played: Number(row.played),
+        won: Number(row.won),
+        lost: Number(row.lost),
+        tied: Number(row.tied),
+        points: Number(row.points),
+        runsFor: 0,
+        ballsFaced: 0,
+        runsAgainst: 0,
+        ballsBowled: 0,
+        netRunRate: Number(row.net_run_rate),
+        form,
+        qualified: idx < 4,
+        champion: isChamp,
+      };
+    });
+
+    const matchRows = this.db
+      .prepare(
+        `SELECT * FROM matches
+         WHERE league_code = ?
+         ORDER BY CASE status WHEN 'live' THEN 0 WHEN 'upcoming' THEN 1 ELSE 2 END,
+                  COALESCE(match_number, 999) ASC`,
+      )
+      .all(code) as Record<string, unknown>[];
+
+    return {
+      standings,
+      champion,
+      matches: matchRows.map(mapMatchRow),
+    };
+  }
+
+  getLeaguesCatalog() {
+    return {
+      leagues: LEAGUES,
+      years: LEAGUE_YEARS,
+    };
   }
 
   getMatch(id: string): MatchRow | null {

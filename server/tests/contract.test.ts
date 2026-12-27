@@ -430,4 +430,29 @@ describe('Krikbuzz Live Contract & Realtime Tests', () => {
     assert.equal(iccOnly.status, 200);
     assert.equal(iccOnly.data.standings[0].flag, 'IND');
   });
+
+  it('GET /api/leagues and GET /api/leagues/:code/standings return Men & Women leagues with year-wise points tables', async () => {
+    const catalog = await jsonReq('/api/leagues');
+    assert.equal(catalog.status, 200);
+    const codes = (catalog.data.leagues as Array<{ code: string }>).map((l) => l.code);
+    for (const required of ['IPL', 'WPL', 'SA20', 'SA20W', 'BBL', 'WBBL', 'MLC', 'WMLC']) {
+      assert.ok(codes.includes(required), `Missing league ${required}`);
+    }
+    assert.deepEqual(catalog.data.years, [2026, 2025, 2024]);
+
+    const ipl2024 = await jsonReq('/api/leagues/IPL/standings?year=2024');
+    assert.equal(ipl2024.status, 200);
+    assert.equal(ipl2024.data.year, 2024);
+    assert.ok(ipl2024.data.standings.length >= 5);
+    assert.ok(ipl2024.data.champion);
+
+    const wmlc2026 = await jsonReq('/api/leagues/WMLC/standings?year=2026');
+    assert.equal(wmlc2026.status, 200);
+    assert.equal(wmlc2026.data.league.gender, 'women');
+    assert.ok(wmlc2026.data.standings.length >= 5);
+    assert.ok(wmlc2026.data.matches.length >= 1);
+
+    const missing = await jsonReq('/api/leagues/UNKNOWN/standings');
+    assert.equal(missing.status, 404);
+  });
 });

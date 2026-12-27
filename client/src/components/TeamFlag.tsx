@@ -1,3 +1,5 @@
+import { TeamLogo } from './TeamLogo';
+
 interface Props {
   code?: string | null;
   fallbackShort: string;
@@ -170,10 +172,6 @@ export function TeamFlag({ code, fallbackShort, size = 'md', label }: Props) {
       );
 
     default:
-      return (
-        <span className={`team-badge ${size === 'sm' ? 'sm' : ''}`}>
-          {fallbackShort}
-        </span>
-      );
+      return <TeamLogo short={fallbackShort} name={label} size={size} />;
   }
 }

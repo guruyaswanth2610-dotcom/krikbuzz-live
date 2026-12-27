@@ -4,6 +4,7 @@ import type {
   Bucket,
   ChatMessage,
   LeaderboardEntry,
+  LeagueInfo,
   MatchInfo,
   Prediction,
   Scorecard,
@@ -79,6 +80,19 @@ export const api = {
   },
   getMatches() {
     return request<{ matches: MatchInfo[] }>('/api/matches');
+  },
+  getLeagues() {
+    return request<{ leagues: LeagueInfo[]; years: number[] }>('/api/leagues');
+  },
+  getLeagueStandings(code: string, year: number) {
+    return request<{
+      league: LeagueInfo;
+      year: number;
+      availableYears: number[];
+      champion: string | null;
+      standings: StandingRow[];
+      matches: MatchInfo[];
+    }>(`/api/leagues/${encodeURIComponent(code)}/standings?year=${year}`);
   },
   getStandings() {
     return request<{

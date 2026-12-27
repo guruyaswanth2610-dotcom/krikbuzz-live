@@ -17,6 +17,7 @@ import { AskPanel } from './components/AskPanel';
 import { AuthModal } from './components/AuthModal';
 import { BallFeed } from './components/BallFeed';
 import { ChatPanel } from './components/ChatPanel';
+import { LeaguesPanel } from './components/LeaguesPanel';
 import { MatchCarousel } from './components/MatchCarousel';
 import { MatchesStandingsPanel } from './components/MatchesStandingsPanel';
 import { PredictionsPanel } from './components/PredictionsPanel';
@@ -44,7 +45,7 @@ const MATCH_ID = 'demo';
 const TOKEN_KEY = 'krikbuzz_token';
 const SCORE_CACHE_KEY = 'krikbuzz_offline_snapshot';
 
-type AppPage = 'live' | 'matches';
+type AppPage = 'live' | 'matches' | 'leagues';
 type LeftTab = 'feed' | 'scorecard' | 'compare';
 type RightTab = 'predict' | 'chat' | 'ask';
 type MobileTab = 'feed' | 'scorecard' | 'compare' | 'predict' | 'chat' | 'ask';
@@ -480,6 +481,13 @@ export function App() {
             >
               <Calendar size={13} /> <span>Matches & Table</span>
             </button>
+            <button
+              type="button"
+              className={page === 'leagues' ? 'active' : ''}
+              onClick={() => setPage('leagues')}
+            >
+              <Trophy size={13} /> <span>Leagues</span>
+            </button>
           </nav>
         </div>
 
@@ -542,17 +550,19 @@ export function App() {
 
       <main className="main-content">
         {/* CREX-style horizontal match strip */}
-        {tournamentMatches.length > 0 && (
+        {tournamentMatches.length > 0 && page !== 'leagues' && (
           <MatchCarousel
             matches={tournamentMatches}
             liveScorecard={scorecard}
-            activePage={page}
+            activePage={page === 'matches' ? 'matches' : 'live'}
             onOpenLive={() => setPage('live')}
             onOpenMatches={() => setPage('matches')}
           />
         )}
 
-        {page === 'matches' ? (
+        {page === 'leagues' ? (
+          <LeaguesPanel />
+        ) : page === 'matches' ? (
           <MatchesStandingsPanel
             matches={tournamentMatches.map((m) =>
               m.id === MATCH_ID && scorecard ? { ...m, scorecard } : m,
@@ -797,13 +807,21 @@ export function App() {
         </button>
         <button
           type="button"
+          className={page === 'leagues' ? 'active' : ''}
+          onClick={() => setPage('leagues')}
+        >
+          <Trophy size={18} />
+          <span>Leagues</span>
+        </button>
+        <button
+          type="button"
           className={page === 'live' && mobileTab === 'predict' ? 'active' : ''}
           onClick={() => {
             setPage('live');
             setMobileTab('predict');
           }}
         >
-          <Trophy size={18} />
+          <Shield size={18} />
           <span>Predict</span>
         </button>
         <button
@@ -816,17 +834,6 @@ export function App() {
         >
           <MessageSquare size={18} />
           <span>Chat</span>
-        </button>
-        <button
-          type="button"
-          className={page === 'live' && mobileTab === 'ask' ? 'active' : ''}
-          onClick={() => {
-            setPage('live');
-            setMobileTab('ask');
-          }}
-        >
-          <Bot size={18} />
-          <span>Ask AI</span>
         </button>
       </nav>
     </div>

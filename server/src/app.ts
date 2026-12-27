@@ -180,6 +180,31 @@ export function createApp(
     });
   });
 
+  app.get('/api/leagues', (_req, res) => {
+    res.json(db.getLeaguesCatalog());
+  });
+
+  app.get('/api/leagues/:code/standings', (req, res) => {
+    const code = paramStr(req.params.code).toUpperCase();
+    const { leagues, years } = db.getLeaguesCatalog();
+    const league = leagues.find((l) => l.code === code);
+    if (!league) {
+      res.status(404).json({ error: `League not found: ${code}` });
+      return;
+    }
+    const yearRaw = Number(req.query.year || years[0]);
+    const year = years.includes(yearRaw) ? yearRaw : years[0];
+    const data = db.getLeagueStandings(code, year);
+    res.json({
+      league,
+      year,
+      availableYears: years,
+      champion: data.champion,
+      standings: data.standings,
+      matches: data.matches,
+    });
+  });
+
   app.get('/api/matches/:id', (req, res) => {
     const match = db.getMatch(req.params.id);
     if (!match) {

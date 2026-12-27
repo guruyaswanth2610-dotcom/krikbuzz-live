@@ -3213,3 +3213,167 @@ body {
     display: none;
   }
 }
+
+/* ============================================================================
+   Global T20 Leagues (IPL, WPL, SA20, SA20W, BBL, WBBL, MLC, WMLC)
+   ============================================================================ */
+.leagues-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.league-logo-svg,
+.team-crest-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
+
+.league-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.league-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.league-card:hover {
+  transform: translateY(-1px);
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
+}
+
+.league-card.active {
+  background: var(--surface-elevated);
+}
+
+.league-card-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.league-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.league-card-top strong {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+}
+
+.gender-pill {
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+}
+
+.gp-men {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.gp-women {
+  background: rgba(236, 72, 153, 0.2);
+  color: #f9a8d4;
+}
+
+.league-card-name {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.league-card-country {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+}
+
+.league-table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.league-active-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.league-active-title h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.year-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+}
+
+.year-pill {
+  padding: 5px 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.year-pill.active {
+  background: var(--emerald);
+  color: #032116;
+}
+
+.champion-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(16, 185, 129, 0.08));
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+  font-size: 0.82rem;
+}
+
+.row-champion td {
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.champ-tag {
+  margin-left: 5px;
+  font-size: 0.8rem;
+}
