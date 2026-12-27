@@ -17,6 +17,7 @@
   <a href="https://krikbuzz-live-api-i0b9.onrender.com/"><strong>Unified App (Render)</strong></a> ·
   <a href="https://krikbuzz-live-api-i0b9.onrender.com/api/health"><strong>API Health</strong></a> ·
   <a href="#system-architecture"><strong>Architecture</strong></a> ·
+  <a href="ARCHITECTURE.md"><strong>ARCHITECTURE.md</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#api-reference"><strong>API Docs</strong></a>
 </p>
@@ -207,6 +208,7 @@ krikbuzz-live/
 │   │   └── db.ts               # node:sqlite schema, seeding & queries
 │   └── tests/                  # Unit & full API/WebSocket contract tests
 ├── docs/screenshots/           # README screenshots
+├── ARCHITECTURE.md             # Detailed data model, diagrams & trade-offs
 ├── render.yaml                 # Render Blueprint (builds server + client)
 ├── vercel.json                 # Root Vercel config for client/dist
 ├── docker-compose.yml          # Multi-instance + Redis + Nginx setup
@@ -314,6 +316,25 @@ Copy `.env.example` to `.env` to customize locally (all LLM and Redis settings a
 | `POST /api/matches/:id/chat` | Bearer | `{ text }` (`5/10s` rate limit → `429`, abuse → `422`) |
 | `POST /api/matches/:id/ask` | Optional | `{ question }` → `{ answer, grounded, refused, provider }` |
 | `POST /api/matches/:id/simulate` | Admin | `{ outcome?, count?, action?: "step"\|"pause"\|"resume"\|"reset" }` |
+
+---
+
+## Test Logins & Roles
+
+| Role | Email | Password | Permissions |
+| --- | --- | --- | --- |
+| **Admin** *(seeded)* | `admin@krikbuzz.live` | `admin123` | Full access including Admin Drawer & `POST /api/matches/:id/simulate` (override via `ADMIN_EMAIL` / `ADMIN_PASSWORD`). |
+| **Fan** *(self-signup)* | Any email via **Sign up** | Any password (6+ chars) | Predictions, fan chat, Ask AI. `POST /api/auth/signup` always enforces `role: "fan"`. |
+
+---
+
+## AI Usage Log
+
+| Area | How AI Was Used |
+| --- | --- |
+| **Runtime App AI** | Non-blocking one-line commentary, end-of-innings summaries, moderation support, and grounded "Ask the match" Q&A (`server/src/ai.ts`). Uses optional Gemini (`gemini-2.0-flash`), Groq (`llama-3.1-8b-instant`), or OpenAI/OpenRouter keys with a pre-LLM refusal gate, post-generation numeric verification guardrail, and deterministic zero-key fallback engine. |
+| **Development & Debugging** | AI coding assistant helped scaffold the TypeScript Express/WebSocket/React architecture, resolve Render `NODE_ENV=production` TypeScript build (`--include=dev`) and missing `client/src/vite-env.d.ts` issues, and configure unified Render + split Vercel deployments. |
+| **Docs & Verification** | AI assistant captured live deployment screenshots, wrote Mermaid architecture/sequence/ER diagrams in `README.md` and `ARCHITECTURE.md`, and audited endpoints, visibility, secret patterns, and unauthenticated live health checks. |
 
 ---
 
