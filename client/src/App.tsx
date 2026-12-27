@@ -2,10 +2,12 @@ import {
   BarChart3,
   Bot,
   Calendar,
+  ChevronDown,
   ClipboardList,
   LogOut,
   MessageSquare,
   Radio,
+  Search,
   Shield,
   Trophy,
   User as UserIcon,
@@ -21,10 +23,15 @@ import { ChatPanel } from './components/ChatPanel';
 import { LeaguesPanel } from './components/LeaguesPanel';
 import { MatchCarousel } from './components/MatchCarousel';
 import { MatchesStandingsPanel } from './components/MatchesStandingsPanel';
+import { NewsPanel } from './components/NewsPanel';
 import { PredictionsPanel } from './components/PredictionsPanel';
+import { RankingsPanel } from './components/RankingsPanel';
 import { Scoreboard, type EventOverlay } from './components/Scoreboard';
 import { ScorecardTab } from './components/ScorecardTab';
+import { SearchModal } from './components/SearchModal';
+import { StatsCornerPanel } from './components/StatsCornerPanel';
 import { TeamComparison } from './components/TeamComparison';
+import { TeamsPanel } from './components/TeamsPanel';
 import type {
   AskMessage,
   BallOutcome,
@@ -46,7 +53,14 @@ const DEFAULT_MATCH_ID = 'demo';
 const TOKEN_KEY = 'krikbuzz_token';
 const SCORE_CACHE_KEY = 'krikbuzz_offline_snapshot';
 
-type AppPage = 'live' | 'matches' | 'leagues';
+type AppPage =
+  | 'live'
+  | 'series'
+  | 'teams'
+  | 'fixtures'
+  | 'stats'
+  | 'rankings'
+  | 'news';
 type LeftTab = 'feed' | 'scorecard' | 'compare';
 type RightTab = 'predict' | 'chat' | 'ask';
 type MobileTab = 'feed' | 'scorecard' | 'compare' | 'predict' | 'chat' | 'ask';
@@ -97,6 +111,29 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setShowMoreMenu(false);
+      }
+    };
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowSearch(true);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onShortcut);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onShortcut);
+    };
+  }, []);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -216,7 +253,7 @@ export function App() {
   }, [loadTournament]);
 
   useEffect(() => {
-    if (page === 'matches') {
+    if (page === 'fixtures') {
       void loadTournament();
     }
   }, [page, loadTournament]);
@@ -519,38 +556,151 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      <header className="topbar crex-topbar">
         <div className="topbar-left">
-          <div className="brand" onClick={() => setPage('live')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setPage('live'); }}>
+          <div
+            className="brand"
+            onClick={() => setPage('live')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter') setPage('live'); }}
+          >
             <AppLogo size={30} />
           </div>
 
-          <nav className="top-nav" aria-label="Primary navigation">
+          <nav className="crex-nav" aria-label="Primary navigation">
             <button
               type="button"
               className={page === 'live' ? 'active' : ''}
               onClick={() => setPage('live')}
             >
-              <Radio size={13} /> <span>Live</span>
+              Home
             </button>
             <button
               type="button"
-              className={page === 'matches' ? 'active' : ''}
-              onClick={() => setPage('matches')}
+              className={page === 'series' ? 'active' : ''}
+              onClick={() => setPage('series')}
             >
-              <Calendar size={13} /> <span>Matches & Table</span>
+              Series
             </button>
             <button
               type="button"
-              className={page === 'leagues' ? 'active' : ''}
-              onClick={() => setPage('leagues')}
+              className={page === 'teams' ? 'active' : ''}
+              onClick={() => setPage('teams')}
             >
-              <Trophy size={13} /> <span>Leagues</span>
+              Teams
+            </button>
+            <button
+              type="button"
+              className={page === 'fixtures' ? 'active' : ''}
+              onClick={() => setPage('fixtures')}
+            >
+              Fixtures
+            </button>
+            <button
+              type="button"
+              className={page === 'stats' ? 'active' : ''}
+              onClick={() => setPage('stats')}
+            >
+              Stats Corner
+            </button>
+            <button
+              type="button"
+              className={page === 'rankings' ? 'active' : ''}
+              onClick={() => setPage('rankings')}
+            >
+              Rankings
+            </button>
+            <button
+              type="button"
+              className={page === 'news' ? 'active' : ''}
+              onClick={() => setPage('news')}
+            >
+              News
+            </button>
+
+            <div className="more-wrap" ref={moreMenuRef}>
+              <button
+                type="button"
+                className={showMoreMenu ? 'active' : ''}
+                onClick={() => setShowMoreMenu((v) => !v)}
+                aria-expanded={showMoreMenu}
+              >
+                More <ChevronDown size={13} />
+              </button>
+              {showMoreMenu && (
+                <div className="more-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setPage('series');
+                      setShowMoreMenu(false);
+                    }}
+                  >
+                    Global Leagues (IPL / SA20 / BBL / MLC)
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setPage('live');
+                      setRightTab('predict');
+                      setMobileTab('predict');
+                      setShowMoreMenu(false);
+                    }}
+                  >
+                    Over Predictor & Leaderboard
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setPage('live');
+                      setRightTab('chat');
+                      setMobileTab('chat');
+                      setShowMoreMenu(false);
+                    }}
+                  >
+                    Live Fan Chat
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setPage('live');
+                      setRightTab('ask');
+                      setMobileTab('ask');
+                      setShowMoreMenu(false);
+                    }}
+                  >
+                    Ask the Match (AI)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="crex-search-pill"
+              onClick={() => setShowSearch(true)}
+              aria-label="Search matches, teams, and news"
+            >
+              <Search size={14} />
+              <span>Search</span>
             </button>
           </nav>
         </div>
 
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="icon-btn mobile-search-btn"
+            onClick={() => setShowSearch(true)}
+            aria-label="Search"
+          >
+            <Search size={17} />
+          </button>
           {user?.role === 'admin' && (
             <button
               type="button"
@@ -608,21 +758,29 @@ export function App() {
       )}
 
       <main className="main-content">
-        {/* CREX-style horizontal match strip */}
-        {tournamentMatches.length > 0 && page !== 'leagues' && (
+        {/* CREX-style horizontal match strip on Home & Fixtures */}
+        {tournamentMatches.length > 0 && (page === 'live' || page === 'fixtures') && (
           <MatchCarousel
             matches={tournamentMatches}
             selectedMatchId={matchId}
             liveScorecard={scorecard}
-            activePage={page === 'matches' ? 'matches' : 'live'}
+            activePage={page === 'fixtures' ? 'matches' : 'live'}
             onSelectLiveMatch={handleSelectLiveMatch}
-            onOpenMatches={() => setPage('matches')}
+            onOpenMatches={() => setPage('fixtures')}
           />
         )}
 
-        {page === 'leagues' ? (
+        {page === 'series' ? (
           <LeaguesPanel />
-        ) : page === 'matches' ? (
+        ) : page === 'teams' ? (
+          <TeamsPanel />
+        ) : page === 'stats' ? (
+          <StatsCornerPanel />
+        ) : page === 'rankings' ? (
+          <RankingsPanel />
+        ) : page === 'news' ? (
+          <NewsPanel />
+        ) : page === 'fixtures' ? (
           <MatchesStandingsPanel
             matches={tournamentMatches.map((m) =>
               m.id === matchId && scorecard ? { ...m, scorecard } : m,
@@ -847,56 +1005,56 @@ export function App() {
         />
       )}
 
+      {showSearch && (
+        <SearchModal
+          matches={tournamentMatches}
+          onClose={() => setShowSearch(false)}
+          onSelectLiveMatch={handleSelectLiveMatch}
+          onNavigate={(target) => setPage(target)}
+        />
+      )}
+
       {/* CREX-style sticky mobile bottom navigation */}
       <nav className="mobile-bottom-nav" aria-label="Quick app navigation">
         <button
           type="button"
-          className={page === 'live' && mobileTab === 'feed' ? 'active' : ''}
-          onClick={() => {
-            setPage('live');
-            setMobileTab('feed');
-          }}
+          className={page === 'live' ? 'active' : ''}
+          onClick={() => setPage('live')}
         >
           <Radio size={18} />
-          <span>Live</span>
+          <span>Home</span>
         </button>
         <button
           type="button"
-          className={page === 'matches' ? 'active' : ''}
-          onClick={() => setPage('matches')}
-        >
-          <Calendar size={18} />
-          <span>Matches</span>
-        </button>
-        <button
-          type="button"
-          className={page === 'leagues' ? 'active' : ''}
-          onClick={() => setPage('leagues')}
+          className={page === 'series' ? 'active' : ''}
+          onClick={() => setPage('series')}
         >
           <Trophy size={18} />
-          <span>Leagues</span>
+          <span>Series</span>
         </button>
         <button
           type="button"
-          className={page === 'live' && mobileTab === 'predict' ? 'active' : ''}
-          onClick={() => {
-            setPage('live');
-            setMobileTab('predict');
-          }}
+          className={page === 'fixtures' ? 'active' : ''}
+          onClick={() => setPage('fixtures')}
+        >
+          <Calendar size={18} />
+          <span>Fixtures</span>
+        </button>
+        <button
+          type="button"
+          className={page === 'rankings' ? 'active' : ''}
+          onClick={() => setPage('rankings')}
+        >
+          <BarChart3 size={18} />
+          <span>Rankings</span>
+        </button>
+        <button
+          type="button"
+          className={page === 'stats' || page === 'teams' || page === 'news' ? 'active' : ''}
+          onClick={() => setPage(page === 'stats' ? 'news' : page === 'news' ? 'teams' : 'stats')}
         >
           <Shield size={18} />
-          <span>Predict</span>
-        </button>
-        <button
-          type="button"
-          className={page === 'live' && mobileTab === 'chat' ? 'active' : ''}
-          onClick={() => {
-            setPage('live');
-            setMobileTab('chat');
-          }}
-        >
-          <MessageSquare size={18} />
-          <span>Chat</span>
+          <span>More</span>
         </button>
       </nav>
     </div>
