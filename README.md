@@ -96,27 +96,7 @@ When no key is set, Krikbuzz Live runs with its fast, zero-hallucination **local
 
 ---
 
-## Architecture & Walkthrough Answers
 
-### 1. How does a reconnecting fan get missed balls without gaps or duplicates?
-In `server/src/hub.ts`:
-1. Every persisted delivery has a monotonically increasing `(match_id, seq)` (even across looping demo cycles).
-2. When a client reconnects to `/ws?matchId=demo&since=<lastSeq>`, the server **atomically registers** the socket into the match room in `replaying = true` mode with an in-memory `pendingLive[]` buffer.
-3. The server queries SQLite for all deliveries with `seq > since` ordered `ASC` and sends them immediately with `replayed: true`, updating `state.lastSentSeq`.
-4. Any live delivery that arrived *during* the replay query is appended to `pendingLive[]`. Once historical replay finishes, the server flushes `pendingLive[]`, skipping any event with `seq <= state.lastSentSeq` (deduplication), emits `replay_complete`, and flips `replaying = false`.
-5. Result: **zero dropped deliveries, zero duplicates, strict ascending `seq` order.**
-
-### 2. How do you stop the AI from inventing stats?
-Four layered guardrails in `server/src/ai.ts`:
-1. **Computed Facts Snapshot:** Before answering, the server computes every stat (scores, overs, batting/bowling cards, strike rates, economy, extras, fall of wickets) deterministically from stored balls in SQLite — the LLM never reads raw guessable text.
-2. **Pre-LLM Refusal Gate:** Questions outside stored match data (weather, tickets, toss, umpires, career stats, ball speeds, personal info) are immediately refused with `refused: true`.
-3. **Strict Grounding Prompt:** When an external LLM is enabled, it is instructed to answer strictly from the provided JSON and emit `CANNOT_ANSWER:` when data is missing.
-4. **Post-Generation Numeric Verification:** `verifyNumbersGrounded()` extracts every number from the LLM response and checks it exists in the facts JSON. If the model invents even one ungrounded number, the output is discarded and replaced by the verified deterministic answer engine.
-
-### 3. What breaks first at 100,000 concurrent fans (and how to fix it)?
-1. **First bottleneck — Single Node process WebSocket fan-out & memory/CPU:** `JSON.stringify(event)` per event is shared, which helps, but looping over 100,000 sockets in one event loop causes GC pauses, head-of-line slow-consumer backpressure, and OS file-descriptor exhaustion (`ulimit -n`).
-   - *Fix:* Shard WebSocket gateways horizontally (e.g., 10–20 pods × 5–10k sockets) behind a Layer-4/7 load balancer using Redis Pub/Sub (already implemented in `hub.ts`) or Kafka/NATS.
-2. **Second bottleneck — SQLite single-writer lock & synchronous replay reads:** Under 100k simultaneous reconnects (thundering herd after a wicket or network blip), reading missed balls directly from SQLite stalls.
    - *Fix:* Move persistent writes to Postgres + keep the latest match ball ring-buffer (e.g. last 200 balls) in **Redis Streams** for sub-millisecond reconnect replay, with client exponential backoff + random jitter.
 3. **Third bottleneck — Per-ball payload size & chat/ask spikes:** Sending the entire `scorecard` object on every ball amplifies egress bandwidth at 100k fans (e.g. 2 KB × 100k = 200 MB per ball!).
    - *Fix:* Broadcast lightweight delta patches (`seq`, `outcome`, `runs`, `wickets`, `overs`), serve full scorecards over CDN-cached HTTP (`Cache-Control: s-maxage=1`), and rate-limit/cache common "Ask the match" queries by `(matchId, lastSeq, normalizedQuestion)`.
